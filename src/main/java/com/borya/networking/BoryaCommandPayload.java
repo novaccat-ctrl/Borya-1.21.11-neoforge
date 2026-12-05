@@ -1,0 +1,50 @@
+package com.borya.networking;
+
+import com.borya.BoryaMod;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+
+public record BoryaCommandPayload(
+        int entityId,
+        CommandType command,
+        String argument
+) implements CustomPacketPayload {
+
+    public enum CommandType {
+        FOLLOW,
+        WAIT,
+        RETURN_HOME,
+        EXPLORE,
+        REST,
+        HELP,
+        ADVENTURE_TOGETHER,
+        MARK_BED,
+        UNLOCK_SKILL,
+        REQUEST_SYNC,
+        DIAGNOSTIC_MARK,
+        WAKE_UP
+    }
+
+    public static final Type<BoryaCommandPayload> TYPE =
+            new Type<>(Identifier.fromNamespaceAndPath(BoryaMod.MOD_ID, "command"));
+
+    public static final StreamCodec<FriendlyByteBuf, BoryaCommandPayload> STREAM_CODEC = StreamCodec.of(
+            (buf, p) -> {
+                buf.writeVarInt(p.entityId);
+                buf.writeEnum(p.command);
+                buf.writeUtf(p.argument);
+            },
+            buf -> new BoryaCommandPayload(
+                    buf.readVarInt(),
+                    buf.readEnum(CommandType.class),
+                    buf.readUtf()
+            )
+    );
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "entity.borya.borya": "Боря",
+  "item.borya.borya_spawn_egg": "Яйцо призыва Бори",
+  "key.category.borya.main": "Боря — спутник",
+  "key.borya.profile": "Профиль и память Бори (H)",
+  "key.borya.commands": "Колесо команд Бори (R)",
+  "key.borya.skills": "Навыки Бори (K)",
+  "key.borya.diagnostic": "Отметить странность / диагностика (B)",
+  "message.borya.first_greeting": "§b[Боря]§r Привет! Я Боря — буду жить рядом. Нажми H для профиля или R для команд.",
+  "message.borya.bound_owner": "§b[Боря]§r Договорились, теперь я держусь рядом с тобой.",
+  "message.borya.follow_on": "§b[Боря]§r Иду за тобой!",
+  "message.borya.follow_off": "§e[Боря]§r Хорошо, подожду тебя здесь.",
+  "message.borya.not_owner": "§7[Боря] Сейчас я присматриваю за другим игроком."
+}

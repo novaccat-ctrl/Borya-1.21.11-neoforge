@@ -1,0 +1,56 @@
+name: Build Borya Mod
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Скачать репозиторий
+        uses: actions/checkout@v4
+
+      - name: Установить Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Установить и кэшировать Gradle 9.2.1
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Сгенерировать PNG-текстуры
+        run: python3 scripts/generate_assets.py
+
+      - name: Запустить тесты и собрать JAR
+        run: gradle test build --no-daemon --stacktrace
+
+      - name: Сохранить готовый JAR-файл
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: borya-mod-jar
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Сохранить отчёт о тестах (при ошибке)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: build/reports/tests/test/
+          if-no-files-found: ignore

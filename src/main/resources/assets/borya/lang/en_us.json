@@ -1,0 +1,14 @@
+{
+  "entity.borya.borya": "Borya",
+  "item.borya.borya_spawn_egg": "Borya Spawn Egg",
+  "key.category.borya.main": "Borya Companion",
+  "key.borya.profile": "Borya Profile & Memory (H)",
+  "key.borya.commands": "Borya Command Wheel (R)",
+  "key.borya.skills": "Borya Skills (K)",
+  "key.borya.diagnostic": "Borya Diagnostics Mark (B)",
+  "message.borya.first_greeting": "§b[Borya]§r Hey! I'm Borya. Press H for profile or R for commands.",
+  "message.borya.bound_owner": "§b[Borya]§r Got it, I'll stay by your side.",
+  "message.borya.follow_on": "§b[Borya]§r Following you!",
+  "message.borya.follow_off": "§e[Borya]§r Alright, I'll wait right here.",
+  "message.borya.not_owner": "§7[Borya] I'm currently accompanying another player."
+}

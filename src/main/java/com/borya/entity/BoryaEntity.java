@@ -1,0 +1,395 @@
+package com.borya.entity;
+
+import com.borya.ai.BoryaBrain;
+import com.borya.ai.goals.BoryaAutonomousGoal;
+import com.borya.dialogue.BoryaDialogueSystem;
+import com.borya.dialogue.DialogueContext;
+import com.borya.inventory.BoryaInventory;
+import com.borya.memory.BoryaLearning;
+import com.borya.memory.BoryaMemory;
+import com.borya.memory.BoryaWorldMemory;
+import com.borya.needs.BoryaNeeds;
+import com.borya.needs.NeedType;
+import com.borya.relationships.BoryaRelationships;
+import com.borya.skills.BoryaSkills;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.UUID;
+
+public class BoryaEntity extends PathfinderMob {
+
+    private static final EntityDataAccessor<Boolean> DATA_FOLLOWING =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_WAITING =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_UNCONSCIOUS =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
+
+    private static final String TAG_FOLLOWING = "borya_following";
+    private static final String TAG_WAITING = "borya_waiting";
+    private static final String TAG_UNCONSCIOUS = "borya_unconscious";
+    private static final String TAG_OWNER = "borya_owner";
+
+    private final BoryaNeeds needs = new BoryaNeeds();
+    private final BoryaMemory memory = new BoryaMemory();
+    private final BoryaLearning learning = new BoryaLearning();
+    private final BoryaRelationships relationships = new BoryaRelationships();
+    private final BoryaSkills skills = new BoryaSkills();
+    private final BoryaInventory boryaInventory = new BoryaInventory();
+    private final BoryaDialogueSystem dialogueSystem = new BoryaDialogueSystem();
+    private final BoryaBrain brain = new BoryaBrain(this);
+
+    @Nullable
+    private UUID ownerUuid;
+    private String lastDialogue = "";
+    private long lastDialogueTick = -200L;
+
+    public BoryaEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
+        super(entityType, level);
+        this.setPersistenceRequired();
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 20.0D)
+                .add(Attributes.MOVEMENT_SPEED, 0.30D)
+                .add(Attributes.FOLLOW_RANGE, 32.0D)
+                .add(Attributes.ATTACK_DAMAGE, 4.0D)
+                .add(Attributes.STEP_HEIGHT, 1.0D);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_FOLLOWING, true);
+        builder.define(DATA_WAITING, false);
+        builder.define(DATA_UNCONSCIOUS, false);
+    }
+
+    @Override
+    protected void registerGoals() {
+        this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(1, new BoryaAutonomousGoal(this));
+        this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) {
+            return InteractionResult.PASS;
+        }
+        if (this.level().isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+
+        if (this.ownerUuid == null) {
+            this.ownerUuid = player.getUUID();
+            this.setFollowing(true);
+            this.setWaiting(false);
+            player.sendSystemMessage(Component.translatable("message.borya.bound_owner"));
+            return InteractionResult.CONSUME;
+        }
+
+        if (!this.ownerUuid.equals(player.getUUID())) {
+            player.sendSystemMessage(Component.translatable("message.borya.not_owner"));
+            return InteractionResult.CONSUME;
+        }
+
+        ItemStack held = player.getItemInHand(hand);
+        if (!held.isEmpty()) {
+            ItemStack gift = held.copyWithCount(1);
+            ItemStack rem = this.boryaInventory.addItem(gift);
+            if (rem.isEmpty()) {
+                if (!player.getAbilities().instabuild) {
+                    held.shrink(1);
+                }
+                FoodProperties food = gift.get(DataComponents.FOOD);
+                boolean favorite = false;
+                if (food != null) {
+                    String itemId = BuiltInRegistries.ITEM.getKey(gift.getItem()).toString();
+                    favorite = this.learning.getFoodPreference(itemId) > 1.25D;
+                    this.learning.reinforceFoodGift(itemId);
+                }
+                this.relationships.onGiftReceived(favorite);
+                this.needs.onSocialInteraction();
+                this.equipBestGearFromInventory();
+                this.memory.addEpisode(this.level().getGameTime(), "social",
+                        "Получил подарок: " + gift.getHoverName().getString(), this.blockPosition(), 3);
+                say(DialogueContext.Situation.GIFT_RECEIVED, gift.getHoverName().getString());
+                this.level().playSound(null, getX(), getY(), getZ(), SoundEvents.ITEM_PICKUP, getSoundSource(), 0.7F, 1.2F);
+                return InteractionResult.CONSUME;
+            }
+        }
+
+        boolean nextWait = !this.isWaiting();
+        this.setWaiting(nextWait);
+        this.setFollowing(!nextWait);
+        this.brain.resetStuckState();
+
+        player.sendSystemMessage(Component.translatable(
+                nextWait ? "message.borya.follow_off" : "message.borya.follow_on"
+        ));
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
+        boolean damaged = super.hurtServer(level, damageSource, amount);
+        if (damaged && this.isAlive()) {
+            this.learning.recordDangerAt(this.blockPosition());
+            this.needs.add(NeedType.SAFETY, -25.0D);
+            if (damageSource.getEntity() instanceof Player attacker && attacker.getUUID().equals(this.ownerUuid)) {
+                this.relationships.onFriendlyFireOrHarm();
+            }
+            this.memory.addEpisode(level.getGameTime(), "danger",
+                    "Получен урон (" + String.format("%.1f", amount) + ")", this.blockPosition(), 4);
+            if (this.getHealth() <= 3.0F && !this.isUnconscious()) {
+                enterUnconsciousState();
+            }
+        }
+        return damaged;
+    }
+
+    public void enterUnconsciousState() {
+        this.setUnconscious(true);
+        this.brain.resetStuckState();
+        say(DialogueContext.Situation.EXHAUSTED, "");
+    }
+
+    public void wakeUp() {
+        this.setUnconscious(false);
+        this.needs.set(NeedType.FATIGUE, 30.0D);
+        this.needs.set(NeedType.REST, 65.0D);
+        this.setHealth(Math.max(this.getHealth(), 8.0F));
+        this.relationships.onHelpedPlayerOrRevived();
+        say(DialogueContext.Situation.WOKE_UP, "");
+    }
+
+    public void say(DialogueContext.Situation situation, String detail) {
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        long now = serverLevel.getGameTime();
+        if (now - this.lastDialogueTick < 40L && situation != DialogueContext.Situation.FIRST_MEETING
+                && situation != DialogueContext.Situation.WALLED_IN_LEAVE) {
+            return;
+        }
+        var snap = this.brain.getPerception().getCached();
+        DialogueContext ctx = new DialogueContext(
+                situation,
+                this.brain.getCurrentState(),
+                snap.isNight(),
+                snap.isRaining(),
+                snap.biomeId(),
+                this.relationships.getTier(),
+                detail
+        );
+        String line = this.dialogueSystem.generateLine(ctx);
+        this.lastDialogue = line;
+        this.lastDialogueTick = now;
+        Player owner = getOwner();
+        if (owner != null && owner.level() == serverLevel && owner.distanceToSqr(this) <= 2500.0D) {
+            owner.sendSystemMessage(Component.literal("§b[Боря]§r " + line));
+        }
+    }
+
+    public void equipBestGearFromInventory() {
+        int weaponSlot = this.boryaInventory.findFirstSlot(s -> s.is(ItemTags.SWORDS) || s.is(ItemTags.AXES));
+        if (weaponSlot >= 0 && this.getMainHandItem().isEmpty()) {
+            ItemStack taken = this.boryaInventory.removeItem(weaponSlot, 1);
+            this.setItemSlot(EquipmentSlot.MAINHAND, taken);
+        }
+    }
+
+    public void equipPickaxeFromInventory() {
+        if (this.getMainHandItem().is(ItemTags.PICKAXES)) {
+            return;
+        }
+        int pickSlot = this.boryaInventory.findFirstSlot(s -> s.is(ItemTags.PICKAXES));
+        if (pickSlot >= 0) {
+            ItemStack current = this.getMainHandItem().copy();
+            ItemStack pick = this.boryaInventory.removeItem(pickSlot, 1);
+            this.setItemSlot(EquipmentSlot.MAINHAND, pick);
+            if (!current.isEmpty()) {
+                this.boryaInventory.addItem(current);
+            }
+        }
+    }
+
+    public void markBedLocation(BlockPos pos) {
+        if (this.level() instanceof ServerLevel serverLevel) {
+            String dim = serverLevel.dimension().identifier().toString();
+            this.memory.rememberLocation("BED", dim, pos, "Кровать Бори", 15);
+            this.memory.rememberLocation("HOME", dim, pos, "Дом Бори", 15);
+            this.relationships.onHomeEstablished();
+            this.memory.addEpisode(serverLevel.getGameTime(), "home", "Запомнил свою кровать и дом", pos, 4);
+            BoryaWorldMemory.get(serverLevel).saveArchive(this.getUUID(), this.memory, this.learning, serverLevel.getGameTime());
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.setFollowing(input.getBooleanOr(TAG_FOLLOWING, true));
+        this.setWaiting(input.getBooleanOr(TAG_WAITING, false));
+        this.setUnconscious(input.getBooleanOr(TAG_UNCONSCIOUS, false));
+
+        String rawOwner = input.getStringOr(TAG_OWNER, "");
+        if (!rawOwner.isEmpty()) {
+            try {
+                this.ownerUuid = UUID.fromString(rawOwner);
+            } catch (IllegalArgumentException ignored) {
+                this.ownerUuid = null;
+            }
+        } else {
+            this.ownerUuid = null;
+        }
+
+        this.needs.load(input);
+        this.memory.load(input);
+        this.learning.load(input);
+        this.relationships.load(input);
+        this.skills.load(input);
+        this.boryaInventory.load(input);
+
+        if (this.level() instanceof ServerLevel serverLevel && this.memory.getEpisodicCount() == 0) {
+            var archive = BoryaWorldMemory.get(serverLevel).getArchive(this.getUUID());
+            if (archive != null) {
+                archive.memory().getRecentEpisodes(10).forEach(e ->
+                        this.memory.addEpisode(e.gameTime(), e.category(), e.summary(), new BlockPos(e.x(), e.y(), e.z()), e.importance()));
+            }
+        }
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean(TAG_FOLLOWING, this.isFollowing());
+        output.putBoolean(TAG_WAITING, this.isWaiting());
+        output.putBoolean(TAG_UNCONSCIOUS, this.isUnconscious());
+        if (this.ownerUuid != null) {
+            output.putString(TAG_OWNER, this.ownerUuid.toString());
+        }
+
+        this.needs.save(output);
+        this.memory.save(output);
+        this.learning.save(output);
+        this.relationships.save(output);
+        this.skills.save(output);
+        this.boryaInventory.save(output);
+
+        if (this.level() instanceof ServerLevel serverLevel) {
+            BoryaWorldMemory.get(serverLevel).saveArchive(this.getUUID(), this.memory, this.learning, serverLevel.getGameTime());
+        }
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distanceToClosestPlayer) {
+        return false;
+    }
+
+    public boolean isFollowing() {
+        return this.entityData.get(DATA_FOLLOWING);
+    }
+
+    public void setFollowing(boolean following) {
+        this.entityData.set(DATA_FOLLOWING, following);
+    }
+
+    public boolean isWaiting() {
+        return this.entityData.get(DATA_WAITING);
+    }
+
+    public void setWaiting(boolean waiting) {
+        this.entityData.set(DATA_WAITING, waiting);
+    }
+
+    public boolean isUnconscious() {
+        return this.entityData.get(DATA_UNCONSCIOUS);
+    }
+
+    public void setUnconscious(boolean unconscious) {
+        this.entityData.set(DATA_UNCONSCIOUS, unconscious);
+    }
+
+    @Nullable
+    public UUID getOwnerUuid() {
+        return this.ownerUuid;
+    }
+
+    public void setOwnerUuid(@Nullable UUID ownerUuid) {
+        this.ownerUuid = ownerUuid;
+    }
+
+    @Nullable
+    public Player getOwner() {
+        if (this.ownerUuid == null) {
+            return null;
+        }
+        if (this.level() instanceof ServerLevel serverLevel) {
+            return serverLevel.getPlayerByUUID(this.ownerUuid);
+        }
+        return this.level().getPlayerByUUID(this.ownerUuid);
+    }
+
+    public BoryaNeeds getNeeds() {
+        return this.needs;
+    }
+
+    public BoryaMemory getMemory() {
+        return this.memory;
+    }
+
+    public BoryaLearning getLearning() {
+        return this.learning;
+    }
+
+    public BoryaRelationships getRelationships() {
+        return this.relationships;
+    }
+
+    public BoryaSkills getSkills() {
+        return this.skills;
+    }
+
+    public BoryaInventory getBoryaInventory() {
+        return this.boryaInventory;
+    }
+
+    public BoryaBrain getBrain() {
+        return this.brain;
+    }
+
+    public String getLastDialogue() {
+        return this.lastDialogue;
+    }
+}
