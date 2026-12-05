@@ -28,6 +28,17 @@ public record DialogueContext(
         WALLED_IN_WARNING,
         WALLED_IN_LEAVE,
         EXHAUSTED,
-        WOKE_UP
+        WOKE_UP,
+        WILDLIFE_SPOTTED,
+        BEE_PANIC,
+        OCELOT_SPOTTED,
+        WATER_COMPLAINT,
+        RAIN_COMPLAINT,
+        PLAYER_STARING,
+        PLAYER_EATING,
+        HOUSE_PROGRESS,
+        CHOPPING_WOOD,
+        CHEST_TOOK_FOOD,
+        TNT_PANIC
     }
 }

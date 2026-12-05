@@ -36,7 +36,9 @@ public record BoryaSyncPayload(
         List<String> knownPlaces,
         String diagnosticsSummary,
         int inventoryUsedSlots,
-        int inventoryTotalSlots
+        int inventoryTotalSlots,
+        String neededHint,
+        String whereText
 ) implements CustomPacketPayload {
 
     public static final Type<BoryaSyncPayload> TYPE =
@@ -61,6 +63,7 @@ public record BoryaSyncPayload(
         for (KnownLocation loc : borya.getMemory().getSpatialSnapshot()) {
             places.add(loc.label() + " (" + loc.x() + ", " + loc.y() + ", " + loc.z() + ")");
         }
+        String where = String.format("X:%d Y:%d Z:%d", borya.getBlockX(), borya.getBlockY(), borya.getBlockZ());
         return new BoryaSyncPayload(
                 borya.getId(),
                 borya.getBoryaBrain().getCurrentState().getRuTitle(),
@@ -85,7 +88,9 @@ public record BoryaSyncPayload(
                 places,
                 borya.getBoryaBrain().getDiagnostics().formatSummary(),
                 borya.getBoryaInventory().getUsedSlots(),
-                borya.getBoryaInventory().getContainerSize()
+                borya.getBoryaInventory().getContainerSize(),
+                borya.getBoryaBrain().computeNeededHint(),
+                where
         );
     }
 
@@ -114,6 +119,8 @@ public record BoryaSyncPayload(
         buf.writeUtf(p.diagnosticsSummary);
         buf.writeVarInt(p.inventoryUsedSlots);
         buf.writeVarInt(p.inventoryTotalSlots);
+        buf.writeUtf(p.neededHint);
+        buf.writeUtf(p.whereText);
     }
 
     private static BoryaSyncPayload decode(FriendlyByteBuf buf) {
@@ -141,55 +148,45 @@ public record BoryaSyncPayload(
                 readStringList(buf),
                 buf.readUtf(),
                 buf.readVarInt(),
-                buf.readVarInt()
+                buf.readVarInt(),
+                buf.readUtf(),
+                buf.readUtf()
         );
     }
 
     private static void writeDoubleArray(FriendlyByteBuf buf, double[] arr) {
         buf.writeVarInt(arr.length);
-        for (double v : arr) {
-            buf.writeDouble(v);
-        }
+        for (double v : arr) buf.writeDouble(v);
     }
 
     private static double[] readDoubleArray(FriendlyByteBuf buf) {
         int len = Math.min(32, buf.readVarInt());
         double[] arr = new double[len];
-        for (int i = 0; i < len; i++) {
-            arr[i] = buf.readDouble();
-        }
+        for (int i = 0; i < len; i++) arr[i] = buf.readDouble();
         return arr;
     }
 
     private static void writeIntArray(FriendlyByteBuf buf, int[] arr) {
         buf.writeVarInt(arr.length);
-        for (int v : arr) {
-            buf.writeVarInt(v);
-        }
+        for (int v : arr) buf.writeVarInt(v);
     }
 
     private static int[] readIntArray(FriendlyByteBuf buf) {
         int len = Math.min(32, buf.readVarInt());
         int[] arr = new int[len];
-        for (int i = 0; i < len; i++) {
-            arr[i] = buf.readVarInt();
-        }
+        for (int i = 0; i < len; i++) arr[i] = buf.readVarInt();
         return arr;
     }
 
     private static void writeStringList(FriendlyByteBuf buf, List<String> list) {
         buf.writeVarInt(list.size());
-        for (String s : list) {
-            buf.writeUtf(s);
-        }
+        for (String s : list) buf.writeUtf(s);
     }
 
     private static List<String> readStringList(FriendlyByteBuf buf) {
         int len = Math.min(64, buf.readVarInt());
         List<String> out = new ArrayList<>(len);
-        for (int i = 0; i < len; i++) {
-            out.add(buf.readUtf());
-        }
+        for (int i = 0; i < len; i++) out.add(buf.readUtf());
         return out;
     }
 }

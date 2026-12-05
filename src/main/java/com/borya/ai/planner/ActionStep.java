@@ -20,6 +20,7 @@ public record ActionStep(
         STORE_IN_CHEST,
         HARVEST_CROP,
         FEED_ANIMAL,
+        CHOP_LOG_BLOCK,
         MINE_ORE_BLOCK,
         CRAFT_USEFUL_ITEM,
         WANDER_EXPLORE

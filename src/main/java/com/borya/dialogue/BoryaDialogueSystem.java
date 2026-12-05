@@ -10,16 +10,15 @@ import java.util.Random;
 
 public final class BoryaDialogueSystem {
 
-    private static final int RECENT_HISTORY_LIMIT = 6;
+    private static final int RECENT_HISTORY_LIMIT = 8;
     private final Deque<String> recentLines = new ArrayDeque<>();
     private final Random random = new Random();
 
     public String generateLine(DialogueContext ctx) {
         List<String> candidates = buildCandidates(ctx);
         if (candidates.isEmpty()) {
-            return "Держусь рядом и смотрю по сторонам.";
+            return "Мрр... смотрю по сторонам.";
         }
-
         List<String> fresh = new ArrayList<>();
         for (String line : candidates) {
             if (!this.recentLines.contains(line)) {
@@ -28,7 +27,6 @@ public final class BoryaDialogueSystem {
         }
         List<String> pool = fresh.isEmpty() ? candidates : fresh;
         String chosen = pool.get(this.random.nextInt(pool.size()));
-
         if (this.recentLines.size() >= RECENT_HISTORY_LIMIT) {
             this.recentLines.removeFirst();
         }
@@ -42,77 +40,94 @@ public final class BoryaDialogueSystem {
 
         switch (ctx.situation()) {
             case FIRST_MEETING -> {
-                list.add("Привет! Я Боря. Будем осваиваться вместе — нажми H для профиля или R для команд.");
-                list.add("Здравствуй, путник! Я Боря, буду жить неподалёку и помогать в делах.");
+                list.add("Мяу! Я Боря, твой пушистый спутник. Нажми R для команд или H для профиля!");
+                list.add("Привет! Я Боря — держусь рядом. Кликни ПКМ, если хочешь, чтобы я подождал.");
             }
             case RETURNING_HOME -> {
-                list.add(ctx.isNight()
-                        ? "Стемнело, пора возвращаться к дому и отдохнуть."
-                        : "Возвращаюсь к нашему дому — проверю запасы и переведу дух.");
-                if (friendly) {
-                    list.add("Дома всегда спокойнее, особенно когда знаешь, куда возвращаться.");
-                }
-                if (ctx.isRaining()) {
-                    list.add("Сыро на улице, спрячусь-ка под крышу.");
-                }
+                list.add(ctx.isNight() ? "Стемнело, бегу домой к тёплой кровати." : "Пора домой — переведу дух.");
+                if (friendly) list.add("Дома и стены греют, особенно вместе с тобой.");
             }
             case JOURNEY_START -> {
-                list.add("Выдвигаемся! Слежу за дорогой, не отстану.");
-                if (!ctx.biomeName().isEmpty()) {
-                    list.add("Интересные края (" + ctx.biomeName() + "). Пошли осмотримся!");
-                }
-                if (friendly) {
-                    list.add("С тобой хоть на край карты. Веди!");
-                }
+                list.add("Выдвигаемся! Ушки на макушке, не отстану.");
+                if (friendly) list.add("С тобой хоть на край света. Веди!");
             }
             case DANGER_SPOTTED -> {
-                list.add("Осторожно, рядом неспокойно! Прикрою или отойду в сторону.");
-                list.add("Слышу врагов поблизости — держусь настороже!");
-                if (ctx.detail() != null && !ctx.detail().isEmpty()) {
-                    list.add("Опасность рядом: " + ctx.detail() + "!");
-                }
+                list.add("Фрр! Враги рядом, будь осторожен!");
+                list.add("Слышу монстров поблизости — лапы наготове!");
             }
             case GIFT_RECEIVED -> {
-                list.add(friendly
-                        ? "Спасибо! Ты всегда знаешь, что пригодится в дороге."
-                        : "Спасибо за подарок, убрал в рюкзак.");
-                list.add("О, отличная вещь! Обязательно применю с пользой.");
+                list.add(friendly ? "Мурр, спасибо! Как раз то, что нужно!" : "Спасибо за подарок, убрал в рюкзак.");
+                list.add("Ого, полезная штука! Спасибо!");
             }
             case TASK_FAILED -> {
                 String reason = ctx.detail() == null || ctx.detail().isEmpty() ? "путь перекрыт" : ctx.detail();
-                list.add("Не могу пройти к цели (" + reason + "). Меняю задачу.");
-                list.add("Здесь застреваю (" + reason + "), попробую заняться другим делом.");
+                list.add("Не могу пролезть (" + reason + "), займусь другим.");
+                list.add("Здесь не пройти (" + reason + "). Ищу другое дело.");
             }
             case MINING_TOGETHER -> {
-                list.add("Вижу жилу руды неподалёку, сейчас добуду.");
-                list.add("Кирка готова — разрабатываю руду впереди.");
+                list.add("Вижу руду — сейчас откопаю!");
+                list.add("Кирка звенит — добываю руду.");
             }
             case RESTING -> {
-                list.add(ctx.isNight()
-                        ? "Ночь на дворе — самое время выспаться и набраться сил."
-                        : "Присяду передохнуть, ноги гудят после беготни.");
-                list.add("Немного восстановлю силы и снова в строй.");
+                list.add(ctx.isNight() ? "Глаза слипаются... сворачиваюсь на кровати." : "Прилягу немного передохнуть.");
+                list.add("Мрр... нужно набраться сил.");
             }
             case NIGHT_FALL -> {
-                list.add("Солнце садится. Нам лучше держаться ближе к свету и кроватям.");
-                list.add("Наступает ночь — вылезут мобы, будь начеку.");
+                list.add("Солнце садится! Пора поближе к свету и кровати.");
+                list.add("Ночь наступает, ушки настороже.");
             }
-            case FARMING_DONE -> {
-                list.add("Собрал спелый урожай на грядках, порядок.");
-                list.add("Грядки ухожены — часть плодов у себя в рюкзаке.");
-            }
-            case CRAFTING_DONE -> {
-                list.add("Смастерил полезную вещь на верстаке: " + ctx.detail() + ".");
-                list.add("Руки помнят ремесло — готово: " + ctx.detail() + ".");
-            }
+            case FARMING_DONE -> list.add("Урожай на грядках собран, всё аккуратно!");
+            case CRAFTING_DONE -> list.add("Лапками смастерил: " + ctx.detail() + ".");
             case HUNGRY_COMPLAINT -> {
-                list.add("Живот урчит... Пойду поищу что-нибудь перекусить.");
-                list.add("Проголодался я. Если есть лишний кусок — не откажусь!");
+                list.add("Живот урчит... нет ли чего-нибудь вкусного?");
+                list.add("Проголодался я! Пойду поищу еду.");
             }
-            case WALLED_IN_WARNING -> list.add("Эй, ты зачем меня замуровал?! Открой проход, мне так не по себе.");
-            case WALLED_IN_LEAVE -> list.add("Так дела не делаются... Я ухожу и пока останусь сам по себе.");
-            case EXHAUSTED -> list.add("Сил совсем не осталось... Нужно передохнуть (или напиши /borya ochnis).");
-            case WOKE_UP -> list.add("Фух, пришёл в себя! Спасибо, что не бросил.");
+            case WALLED_IN_WARNING -> list.add("Эй, зачем ты меня замуровал?! Открой проход!");
+            case WALLED_IN_LEAVE -> list.add("Так с друзьями не поступают... Я ухожу сам по себе.");
+            case EXHAUSTED -> list.add("Лапки не держат... падаю без сил (/borya ochnis).");
+            case WOKE_UP -> list.add("Фух, очнулся! Спасибо, что помог.");
+            case WILDLIFE_SPOTTED -> {
+                String animal = ctx.detail() == null ? "" : ctx.detail();
+                switch (animal) {
+                    case "cow" -> list.add("Корова! Задумчивая такая... но молоко вкусное.");
+                    case "chicken" -> list.add("Курица! Опять кудахчет под лапами.");
+                    case "sheep" -> list.add("Овечка пушистая, почти как я!");
+                    case "pig" -> list.add("Хрюшка бегает. Может, покормим её?");
+                    case "horse" -> list.add("Лошадь! Держаться от её копыт подальше...");
+                    default -> list.add("Какой интересный зверёк рядом.");
+                }
+            }
+            case BEE_PANIC -> {
+                list.add("ААА, ПЧЕЛА! Убери её от моего носа!");
+                list.add("Жужжит! Не люблю пчёл, отхожу подальше!");
+            }
+            case OCELOT_SPOTTED -> {
+                list.add("Ого, оцелот! Дальний родственник в кустах!");
+                list.add("Смотри, кошачий сородич пробежал!");
+            }
+            case WATER_COMPLAINT -> {
+                list.add("Брр, лапы промокли! Ненавижу воду...");
+                list.add("Мокрая шерсть — это ужасно, вылезаю скорее!");
+            }
+            case RAIN_COMPLAINT -> {
+                list.add("Дождь пошёл! Шерсть намокнет, ищу крышу.");
+                list.add("Сыро сверху льёт, пойдём под навес.");
+            }
+            case PLAYER_STARING -> {
+                list.add("Мяу? У меня что-то на носу осталось?");
+                list.add("Чего ты на меня так пристально смотришь?");
+            }
+            case PLAYER_EATING -> {
+                list.add("Вкусно пахнет... поделишься кусочком?");
+                list.add("Хрустишь прямо рядом с голодным котом!");
+            }
+            case HOUSE_PROGRESS -> list.add("Наш дом становится уютнее (" + ctx.detail() + "% готово)!");
+            case CHOPPING_WOOD -> {
+                list.add("Помогаю рубить дерево — брёвна пригодятся!");
+                list.add("Держи мою долю брёвен, я постарался!");
+            }
+            case CHEST_TOOK_FOOD -> list.add("Взял немного припасов из сундука — рюкзак был пуст.");
+            case TNT_PANIC -> list.add("ШИПИТ ДИНАМИТ! БЕГИИИИИ!");
         }
         return list;
     }

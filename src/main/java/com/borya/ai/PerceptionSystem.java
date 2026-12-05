@@ -6,8 +6,11 @@ import com.borya.memory.KnownLocation;
 import com.borya.skills.SkillNode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
@@ -19,6 +22,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
 import java.util.List;
@@ -49,6 +53,7 @@ public final class PerceptionSystem {
         long dayTime = level.getDayTime() % 24000L;
         boolean isNight = dayTime >= 12541L && dayTime <= 23458L;
         boolean isRaining = level.isRaining();
+        boolean isThundering = level.isThundering();
 
         Holder<Biome> biomeHolder = level.getBiome(origin);
         String biomeId = biomeHolder.unwrapKey()
@@ -59,6 +64,14 @@ public final class PerceptionSystem {
         boolean ownerPresent = owner != null && owner.isAlive() && !owner.isSpectator() && owner.level() == level;
         BlockPos ownerPos = ownerPresent ? owner.blockPosition() : null;
         double distToOwner = ownerPresent ? borya.distanceTo(owner) : Double.MAX_VALUE;
+
+        boolean ownerLookingAtBorya = false;
+        boolean ownerEatingNearby = false;
+        if (ownerPresent && distToOwner <= 6.5D) {
+            Vec3 toBorya = borya.getEyePosition().subtract(owner.getEyePosition()).normalize();
+            ownerLookingAtBorya = owner.getLookAngle().normalize().dot(toBorya) > 0.96D;
+            ownerEatingNearby = owner.isUsingItem() && owner.getUseItem().get(DataComponents.FOOD) != null;
+        }
 
         int radius = BoryaConfig.PERCEPTION_SCAN_RADIUS.get();
         if (borya.getSkills().isUnlocked(SkillNode.EXPLORE_PATHFINDER)) {
@@ -71,6 +84,27 @@ public final class PerceptionSystem {
                 .min(Comparator.comparingDouble(m -> m.distanceToSqr(borya)))
                 .map(Monster::blockPosition)
                 .orElse(null);
+
+        boolean dangerBeeOrTnt = false;
+        String wildlifeKind = null;
+        for (Entity e : level.getEntities(borya, entityBox)) {
+            EntityType<?> type = e.getType();
+            if (type == EntityType.TNT) {
+                dangerBeeOrTnt = true;
+                nearestHostile = e.blockPosition();
+            } else if (type == EntityType.BEE && e.distanceToSqr(borya) <= 49.0D) {
+                dangerBeeOrTnt = true;
+                if (nearestHostile == null) nearestHostile = e.blockPosition();
+                wildlifeKind = "bee";
+            } else if (wildlifeKind == null && e.distanceToSqr(borya) <= 64.0D) {
+                if (type == EntityType.OCELOT || type == EntityType.CAT) wildlifeKind = "ocelot";
+                else if (type == EntityType.COW) wildlifeKind = "cow";
+                else if (type == EntityType.CHICKEN) wildlifeKind = "chicken";
+                else if (type == EntityType.SHEEP) wildlifeKind = "sheep";
+                else if (type == EntityType.PIG) wildlifeKind = "pig";
+                else if (type == EntityType.HORSE) wildlifeKind = "horse";
+            }
+        }
 
         BlockPos nearestItem = level.getEntitiesOfClass(ItemEntity.class, entityBox, item -> item.isAlive() && !item.getItem().isEmpty())
                 .stream()
@@ -90,16 +124,23 @@ public final class PerceptionSystem {
         BlockPos nearestWorkbench = null;
         BlockPos nearestCrop = null;
         BlockPos nearestOre = null;
+        BlockPos nearestLog = null;
 
         double bestBedSq = Double.MAX_VALUE;
         double bestChestSq = Double.MAX_VALUE;
         double bestBenchSq = Double.MAX_VALUE;
         double bestCropSq = Double.MAX_VALUE;
         double bestOreSq = Double.MAX_VALUE;
+        double bestLogSq = Double.MAX_VALUE;
+
+        boolean hasDoor = false;
+        boolean hasFurnace = false;
+        boolean hasTorch = false;
+        int wallBlocks = 0;
 
         int horizontal = Math.min(12, radius);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int dy = -3; dy <= 4; dy++) {
+        for (int dy = -3; dy <= 5; dy++) {
             for (int dx = -horizontal; dx <= horizontal; dx++) {
                 for (int dz = -horizontal; dz <= horizontal; dz++) {
                     cursor.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
@@ -125,12 +166,32 @@ public final class PerceptionSystem {
                             || state.is(BlockTags.COPPER_ORES)) && dSq < bestOreSq) {
                         bestOreSq = dSq;
                         nearestOre = cursor.immutable();
+                    } else if (state.is(BlockTags.LOGS) && dSq < bestLogSq) {
+                        bestLogSq = dSq;
+                        nearestLog = cursor.immutable();
+                    }
+
+                    if (dSq <= 49.0D) {
+                        if (state.is(BlockTags.DOORS)) hasDoor = true;
+                        if (state.is(Blocks.FURNACE) || state.is(Blocks.BLAST_FURNACE)) hasFurnace = true;
+                        if (state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH) || state.is(Blocks.LANTERN)) hasTorch = true;
+                        if (dy >= 0 && dy <= 3 && (state.is(BlockTags.PLANKS) || state.is(Blocks.COBBLESTONE))) {
+                            wallBlocks++;
+                        }
                     }
                 }
             }
         }
 
-        if (nearestBed != null) {
+        int cozyScore = Math.min(25, wallBlocks / 2)
+                + (nearestBed != null ? 25 : 0)
+                + (nearestChest != null ? 15 : 0)
+                + (nearestWorkbench != null ? 10 : 0)
+                + (hasFurnace ? 10 : 0)
+                + (hasDoor ? 10 : 0)
+                + (hasTorch ? 5 : 0);
+
+        if (nearestBed != null && cozyScore >= 40) {
             borya.getMemory().rememberLocation("BED", dimensionId, nearestBed, "Кровать", 10);
             if (borya.getMemory().getHome(dimensionId).isEmpty()) {
                 borya.getMemory().rememberLocation("HOME", dimensionId, nearestBed, "Дом", 10);
@@ -164,25 +225,33 @@ public final class PerceptionSystem {
                 gameTime,
                 isNight,
                 isRaining,
+                isThundering,
                 biomeId,
                 dimensionId,
                 origin,
                 ownerPresent,
                 ownerPos,
                 distToOwner,
+                ownerLookingAtBorya,
+                ownerEatingNearby,
                 borya.getHealth() / Math.max(1.0D, borya.getMaxHealth()),
                 monsters.size(),
+                dangerBeeOrTnt,
                 nearestHostile,
                 nearestBed,
                 nearestChest,
                 nearestWorkbench,
                 nearestCrop,
                 nearestOre,
+                nearestLog,
                 nearestItem,
                 nearestAnimal,
+                wildlifeKind,
                 nearHome,
+                cozyScore,
                 inv.findBestFoodSlot(borya.getLearning()) >= 0,
                 inv.hasPickaxe(),
+                inv.hasAxe(),
                 inv.hasWeapon(),
                 inv.hasSeeds(),
                 inv.hasAnimalFeed(),

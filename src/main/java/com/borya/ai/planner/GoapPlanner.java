@@ -19,10 +19,10 @@ public final class GoapPlanner {
         List<ActionStep> steps = new ArrayList<>();
         switch (goal) {
             case FLEE_DANGER -> {
-                if (homePos != null && homePos.distSqr(snap.boryaPos()) < 2500.0D) {
+                if (homePos != null && homePos.distSqr(snap.boryaPos()) < 2500.0D && !snap.dangerExplosiveOrBeeNearby()) {
                     steps.add(new ActionStep(ActionType.MOVE_TO, homePos, "Бегу в укрытие домой"));
                 } else {
-                    steps.add(new ActionStep(ActionType.FLEE_FROM_DANGER, snap.nearestHostilePos(), "Отхожу от угрозы"));
+                    steps.add(new ActionStep(ActionType.FLEE_FROM_DANGER, snap.nearestHostilePos(), "Убегаю от угрозы"));
                 }
             }
             case DEFEND_OWNER -> steps.add(new ActionStep(ActionType.ATTACK_NEAREST_HOSTILE, snap.nearestHostilePos(), "Защищаю владельца"));
@@ -38,14 +38,14 @@ public final class GoapPlanner {
                     return null;
                 }
                 steps.add(new ActionStep(ActionType.MOVE_TO, target, "Иду домой"));
-                steps.add(new ActionStep(ActionType.REST_OR_SLEEP, target, "Отдыхаю дома"));
+                steps.add(new ActionStep(ActionType.REST_OR_SLEEP, target, "Сплю на кровати"));
             }
             case SLEEP_OR_REST -> {
                 BlockPos bed = snap.nearestBedPos() != null ? snap.nearestBedPos() : homePos;
                 if (bed != null && bed.distSqr(snap.boryaPos()) > 9.0D) {
                     steps.add(new ActionStep(ActionType.MOVE_TO, bed, "Подхожу к кровати"));
                 }
-                steps.add(new ActionStep(ActionType.REST_OR_SLEEP, bed, "Отдыхаю"));
+                steps.add(new ActionStep(ActionType.REST_OR_SLEEP, bed, "Сплю на кровати"));
             }
             case FOLLOW_OWNER -> {
                 if (!snap.ownerPresent()) {
@@ -77,6 +77,13 @@ public final class GoapPlanner {
                 }
                 steps.add(new ActionStep(ActionType.MOVE_TO, snap.nearestBreedableAnimalPos(), "Подхожу к животному"));
                 steps.add(new ActionStep(ActionType.FEED_ANIMAL, snap.nearestBreedableAnimalPos(), "Кормлю животное"));
+            }
+            case CHOP_TREE -> {
+                if (snap.nearestLogPos() == null) {
+                    return null;
+                }
+                steps.add(new ActionStep(ActionType.MOVE_TO, snap.nearestLogPos(), "Подхожу к дереву"));
+                steps.add(new ActionStep(ActionType.CHOP_LOG_BLOCK, snap.nearestLogPos(), "Рублю дерево"));
             }
             case MINE_ORE -> {
                 if (snap.nearestOrePos() == null || !snap.hasPickaxe()) {

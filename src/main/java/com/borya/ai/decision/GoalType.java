@@ -11,6 +11,7 @@ public enum GoalType {
     PICKUP_AND_STORE("Собрать и сложить ресурсы", BoryaState.STORING, false),
     TEND_FARM("Ухаживать за урожаем", BoryaState.FARMING, false),
     TEND_ANIMALS("Покормить животных", BoryaState.HUSBANDRY, false),
+    CHOP_TREE("Нарубить дерева", BoryaState.WOODCUTTING, false),
     MINE_ORE("Добыть руду", BoryaState.MINING, false),
     CRAFT_GEAR("Смастерить снаряжение", BoryaState.CRAFTING, false),
     EXPLORE_AREA("Исследовать окрестности", BoryaState.EXPLORING, false),

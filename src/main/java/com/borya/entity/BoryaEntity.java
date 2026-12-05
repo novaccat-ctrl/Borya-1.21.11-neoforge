@@ -20,6 +20,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
@@ -52,6 +53,10 @@ public class BoryaEntity extends PathfinderMob {
             SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_UNCONSCIOUS =
             SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_SLEEPING_ON_BED =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_MOOD =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.INT);
 
     private static final String TAG_FOLLOWING = "borya_following";
     private static final String TAG_WAITING = "borya_waiting";
@@ -92,6 +97,8 @@ public class BoryaEntity extends PathfinderMob {
         builder.define(DATA_FOLLOWING, true);
         builder.define(DATA_WAITING, false);
         builder.define(DATA_UNCONSCIOUS, false);
+        builder.define(DATA_SLEEPING_ON_BED, false);
+        builder.define(DATA_MOOD, 0);
     }
 
     @Override
@@ -115,12 +122,14 @@ public class BoryaEntity extends PathfinderMob {
             this.ownerUuid = player.getUUID();
             this.setFollowing(true);
             this.setWaiting(false);
-            player.displayClientMessage(Component.translatable("message.borya.bound_owner"), false);
+            player.displayClientMessage(Component.translatable("message.borya.bound_owner"), true);
+            this.level().playSound(null, getX(), getY(), getZ(), SoundEvents.CAT_PURR, getSoundSource(), 0.8F, 1.1F);
             return InteractionResult.CONSUME;
         }
 
         if (!this.ownerUuid.equals(player.getUUID())) {
-            player.displayClientMessage(Component.translatable("message.borya.not_owner"), false);
+            player.displayClientMessage(Component.translatable("message.borya.not_owner"), true);
+            this.level().playSound(null, getX(), getY(), getZ(), SoundEvents.CAT_HISS, getSoundSource(), 0.6F, 1.0F);
             return InteractionResult.CONSUME;
         }
 
@@ -145,7 +154,7 @@ public class BoryaEntity extends PathfinderMob {
                 this.memory.addEpisode(this.level().getGameTime(), "social",
                         "Получил подарок: " + gift.getHoverName().getString(), this.blockPosition(), 3);
                 say(DialogueContext.Situation.GIFT_RECEIVED, gift.getHoverName().getString());
-                this.level().playSound(null, getX(), getY(), getZ(), SoundEvents.ITEM_PICKUP, getSoundSource(), 0.7F, 1.2F);
+                this.level().playSound(null, getX(), getY(), getZ(), SoundEvents.CAT_PURR, getSoundSource(), 0.85F, 1.15F);
                 return InteractionResult.CONSUME;
             }
         }
@@ -157,7 +166,8 @@ public class BoryaEntity extends PathfinderMob {
 
         player.displayClientMessage(Component.translatable(
                 nextWait ? "message.borya.follow_off" : "message.borya.follow_on"
-        ), false);
+        ), true);
+        this.level().playSound(null, getX(), getY(), getZ(), SoundEvents.CAT_AMBIENT, getSoundSource(), 0.75F, nextWait ? 0.9F : 1.15F);
         return InteractionResult.CONSUME;
     }
 
@@ -167,9 +177,11 @@ public class BoryaEntity extends PathfinderMob {
         if (damaged && this.isAlive()) {
             this.learning.recordDangerAt(this.blockPosition());
             this.needs.add(NeedType.SAFETY, -25.0D);
+            this.setSleepingOnBed(false);
             if (damageSource.getEntity() instanceof Player attacker && attacker.getUUID().equals(this.ownerUuid)) {
                 this.relationships.onFriendlyFireOrHarm();
             }
+            level.playSound(null, getX(), getY(), getZ(), SoundEvents.CAT_HURT, getSoundSource(), 0.85F, 1.0F);
             this.memory.addEpisode(level.getGameTime(), "danger",
                     "Получен урон (" + String.format("%.1f", amount) + ")", this.blockPosition(), 4);
             if (this.getHealth() <= 3.0F && !this.isUnconscious()) {
@@ -181,6 +193,7 @@ public class BoryaEntity extends PathfinderMob {
 
     public void enterUnconsciousState() {
         this.setUnconscious(true);
+        this.setSleepingOnBed(false);
         this.brain.resetStuckState();
         say(DialogueContext.Situation.EXHAUSTED, "");
     }
@@ -199,8 +212,12 @@ public class BoryaEntity extends PathfinderMob {
             return;
         }
         long now = serverLevel.getGameTime();
-        if (now - this.lastDialogueTick < 40L && situation != DialogueContext.Situation.FIRST_MEETING
-                && situation != DialogueContext.Situation.WALLED_IN_LEAVE) {
+        boolean urgent = situation == DialogueContext.Situation.FIRST_MEETING
+                || situation == DialogueContext.Situation.WALLED_IN_LEAVE
+                || situation == DialogueContext.Situation.EXHAUSTED
+                || situation == DialogueContext.Situation.TNT_PANIC
+                || situation == DialogueContext.Situation.BEE_PANIC;
+        if (!urgent && now - this.lastDialogueTick < 45L) {
             return;
         }
         var snap = this.brain.getPerception().getCached();
@@ -216,10 +233,27 @@ public class BoryaEntity extends PathfinderMob {
         String line = this.dialogueSystem.generateLine(ctx);
         this.lastDialogue = line;
         this.lastDialogueTick = now;
+
+        SoundEvent catSound = pickCatSound(situation);
+        serverLevel.playSound(null, getX(), getY(), getZ(), catSound, getSoundSource(), 0.72F, 0.95F + this.random.nextFloat() * 0.25F);
+
         Player owner = getOwner();
         if (owner != null && owner.level() == serverLevel && owner.distanceToSqr(this) <= 2500.0D) {
-            owner.displayClientMessage(Component.literal("§b[Боря]§r " + line), false);
+            // Основной живой вывод — прямо над хотбаром (Actionbar)
+            owner.displayClientMessage(Component.literal("§e" + line), true);
+            if (urgent) {
+                owner.displayClientMessage(Component.literal("§b[Боря]§r " + line), false);
+            }
         }
+    }
+
+    private static SoundEvent pickCatSound(DialogueContext.Situation situation) {
+        return switch (situation) {
+            case GIFT_RECEIVED, RESTING, FIRST_MEETING, HOUSE_PROGRESS -> SoundEvents.CAT_PURR;
+            case DANGER_SPOTTED, BEE_PANIC, TNT_PANIC, WALLED_IN_WARNING, WALLED_IN_LEAVE -> SoundEvents.CAT_HISS;
+            case PLAYER_EATING, HUNGRY_COMPLAINT -> SoundEvents.CAT_BEG_FOR_FOOD;
+            default -> SoundEvents.CAT_AMBIENT;
+        };
     }
 
     public void equipBestGearFromInventory() {
@@ -239,6 +273,21 @@ public class BoryaEntity extends PathfinderMob {
             ItemStack current = this.getMainHandItem().copy();
             ItemStack pick = this.boryaInventory.removeItem(pickSlot, 1);
             this.setItemSlot(EquipmentSlot.MAINHAND, pick);
+            if (!current.isEmpty()) {
+                this.boryaInventory.addItem(current);
+            }
+        }
+    }
+
+    public void equipAxeFromInventory() {
+        if (this.getMainHandItem().is(ItemTags.AXES)) {
+            return;
+        }
+        int axeSlot = this.boryaInventory.findFirstSlot(s -> s.is(ItemTags.AXES));
+        if (axeSlot >= 0) {
+            ItemStack current = this.getMainHandItem().copy();
+            ItemStack axe = this.boryaInventory.removeItem(axeSlot, 1);
+            this.setItemSlot(EquipmentSlot.MAINHAND, axe);
             if (!current.isEmpty()) {
                 this.boryaInventory.addItem(current);
             }
@@ -339,6 +388,22 @@ public class BoryaEntity extends PathfinderMob {
 
     public void setUnconscious(boolean unconscious) {
         this.entityData.set(DATA_UNCONSCIOUS, unconscious);
+    }
+
+    public boolean isSleepingOnBed() {
+        return this.entityData.get(DATA_SLEEPING_ON_BED);
+    }
+
+    public void setSleepingOnBed(boolean sleeping) {
+        this.entityData.set(DATA_SLEEPING_ON_BED, sleeping);
+    }
+
+    public int getMoodCode() {
+        return this.entityData.get(DATA_MOOD);
+    }
+
+    public void setMoodCode(int mood) {
+        this.entityData.set(DATA_MOOD, mood);
     }
 
     @Nullable

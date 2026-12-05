@@ -16,12 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class UtilityScorerTest {
     @Test
     void criticalDangerOverridesHoldTime() {
-        WorldSnapshot hostileSnap = new WorldSnapshot(
-                100L, true, false, "minecraft:plains", "minecraft:overworld",
-                BlockPos.ZERO, true, new BlockPos(2, 64, 0), 2.0D, 0.7D,
-                2, new BlockPos(4, 64, 0), null, null, null, null, null, null, null,
-                false, false, false, false, false, false, false, 0.2D
-        );
+        WorldSnapshot hostileSnap = WorldSnapshot.empty(BlockPos.ZERO)
+                .withHostiles(2, new BlockPos(4, 64, 0), 0.7D);
 
         var sel = UtilityScorer.selectGoal(
                 GoalType.EXPLORE_AREA, 10L, 100,

@@ -1,15 +1,18 @@
 package com.borya.client.screen;
 
 import com.borya.client.BoryaClientCache;
+import com.borya.entity.BoryaEntity;
 import com.borya.needs.NeedType;
 import com.borya.networking.BoryaCommandPayload;
 import com.borya.networking.BoryaCommandPayload.CommandType;
 import com.borya.networking.BoryaSyncPayload;
 import com.borya.skills.SkillBranch;
 import com.borya.skills.SkillNode;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
@@ -116,7 +119,7 @@ public final class BoryaHubScreen extends Screen {
         }
 
         switch (this.activeTab) {
-            case PROFILE -> renderProfile(graphics, sync, left + 10, top + 30);
+            case PROFILE -> renderProfile(graphics, sync, left, top, mouseX, mouseY);
             case SKILLS -> renderSkillsHeader(graphics, sync, left + 10, top + 28);
             case MEMORY -> renderMemory(graphics, sync, left + 10, top + 30);
             case COMMANDS -> graphics.drawString(this.font,
@@ -124,31 +127,51 @@ public final class BoryaHubScreen extends Screen {
         }
     }
 
-    private void renderProfile(GuiGraphics graphics, BoryaSyncPayload sync, int x, int y) {
-        graphics.drawString(this.font, String.format("Состояние: %s | Задача: %s",
-                sync.stateName(), sync.activeGoalName()), x, y, 0xFFFFFFFF);
-        graphics.drawString(this.font, String.format("Здоровье: %.1f / %.1f | Рюкзак: %d/%d",
-                sync.health(), sync.maxHealth(), sync.inventoryUsedSlots(), sync.inventoryTotalSlots()), x, y + 14, 0xFF9BE7A4);
-        graphics.drawString(this.font, String.format("Отношения: %s (Доверие: %d, Дружба: %d, Дом: %d)",
-                sync.tierName(), sync.trust(), sync.friendship(), sync.homeAttachment()), x, y + 28, 0xFFF2D27A);
+    private void renderProfile(GuiGraphics graphics, BoryaSyncPayload sync, int left, int top, int mouseX, int mouseY) {
+        // Окошко с живым 3D-портретом Бори слева
+        graphics.fill(left + 6, top + 28, left + 98, top + 150, 0xFF1B212C);
+        drawOutline(graphics, left + 6, top + 28, 92, 122, 0xFF3E566E);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.getEntity(this.entityId) instanceof BoryaEntity boryaEntity) {
+            InventoryScreen.renderEntityInInventoryFollowsMouse(
+                    graphics,
+                    left + 8, top + 32,
+                    left + 96, top + 146,
+                    38,
+                    0.0625F,
+                    (float) mouseX,
+                    (float) mouseY,
+                    boryaEntity
+            );
+        }
+
+        int x = left + 106;
+        int y = top + 28;
+        graphics.drawString(this.font, "Где он: " + sync.whereText(), x, y, 0xFFFFFFFF);
+        graphics.drawString(this.font, "Делает: " + trim(sync.stateName(), 24), x, y + 12, 0xFFAEE2FF);
+        graphics.drawString(this.font, "Ему нужно: " + trim(sync.neededHint(), 22), x, y + 24, 0xFFF2D27A);
+        graphics.drawString(this.font, String.format("HP: %.1f/%.1f | Рюкзак: %d/%d",
+                sync.health(), sync.maxHealth(), sync.inventoryUsedSlots(), sync.inventoryTotalSlots()), x, y + 38, 0xFF9BE7A4);
+        graphics.drawString(this.font, String.format("Дружба: %s (%d)",
+                sync.tierName(), sync.friendship()), x, y + 50, 0xFFF2D27A);
 
         NeedType[] needTypes = NeedType.values();
         double[] values = sync.needs();
         for (int i = 0; i < Math.min(needTypes.length, values.length); i++) {
-            int rowY = y + 48 + i * 16;
-            graphics.drawString(this.font, needTypes[i].getRuTitle() + ":", x, rowY, 0xFFD0DCE6);
-            int barX = x + 135;
-            int barW = 150;
+            int rowY = y + 66 + i * 13;
+            graphics.drawString(this.font, trim(needTypes[i].getRuTitle(), 11), x, rowY, 0xFFD0DCE6);
+            int barX = x + 92;
+            int barW = 105;
             int fillW = (int) Math.round((Math.max(0.0D, Math.min(100.0D, values[i])) / 100.0D) * barW);
-            graphics.fill(barX, rowY + 1, barX + barW, rowY + 9, 0xFF28303B);
-            graphics.fill(barX, rowY + 1, barX + fillW, rowY + 9, 0xFF4CA4D8);
-            graphics.drawString(this.font, String.valueOf((int) Math.round(values[i])), barX + barW + 6, rowY, 0xFFFFFFFF);
+            graphics.fill(barX, rowY + 1, barX + barW, rowY + 8, 0xFF28303B);
+            graphics.fill(barX, rowY + 1, barX + fillW, rowY + 8, 0xFF4CA4D8);
+            graphics.drawString(this.font, String.valueOf((int) Math.round(values[i])), barX + barW + 4, rowY, 0xFFFFFFFF);
         }
 
         if (!sync.lastDialogue().isEmpty()) {
-            graphics.drawString(this.font, "Последняя фраза: " + trim(sync.lastDialogue(), 46), x, y + 168, 0xFFAEE2FF);
+            graphics.drawString(this.font, "Сказал: " + trim(sync.lastDialogue(), 48), left + 6, top + 162, 0xFFAEE2FF);
         }
-        graphics.drawString(this.font, trim(sync.diagnosticsSummary(), 58), x, y + 184, 0xFF8C97A4);
+        graphics.drawString(this.font, trim(sync.diagnosticsSummary(), 58), left + 6, top + 184, 0xFF8C97A4);
     }
 
     private void renderSkillsHeader(GuiGraphics graphics, BoryaSyncPayload sync, int x, int y) {

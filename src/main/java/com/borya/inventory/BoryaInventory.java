@@ -195,6 +195,10 @@ public final class BoryaInventory implements Container {
         return findFirstSlot(s -> s.is(ItemTags.PICKAXES)) >= 0;
     }
 
+    public boolean hasAxe() {
+        return findFirstSlot(s -> s.is(ItemTags.AXES)) >= 0;
+    }
+
     public boolean hasWeapon() {
         return findFirstSlot(s -> s.is(ItemTags.SWORDS) || s.is(ItemTags.AXES)) >= 0;
     }

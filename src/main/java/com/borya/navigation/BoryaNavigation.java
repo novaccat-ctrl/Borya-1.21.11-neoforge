@@ -43,6 +43,17 @@ public final class BoryaNavigation {
             return MoveStatus.ARRIVED;
         }
 
+        // Промежуточная путевая точка для дальних походов домой (> 28 блоков)
+        BlockPos navGoal = target;
+        double distSq = this.mob.blockPosition().distSqr(target);
+        if (distSq > 784.0D) {
+            double dist = Math.sqrt(distSq);
+            double step = 20.0D / dist;
+            int wx = (int) Math.round(this.mob.getX() + (target.getX() - this.mob.getX()) * step);
+            int wz = (int) Math.round(this.mob.getZ() + (target.getZ() - this.mob.getZ()) * step);
+            navGoal = new BlockPos(wx, this.mob.getBlockY(), wz);
+        }
+
         if (!target.equals(this.activeTarget)) {
             this.activeTarget = target;
             this.lastProgressPos = this.mob.position();
@@ -52,17 +63,12 @@ public final class BoryaNavigation {
         }
 
         double effectiveSpeed = speed;
-        if (learning != null && learning.getRegionRisk(target) > 0.6D) {
+        if (learning != null && learning.getRegionRisk(navGoal) > 0.6D) {
             effectiveSpeed = Math.max(0.85D, speed * 0.9D);
         }
 
         if (this.repathCooldown <= 0) {
-            this.mob.getNavigation().moveTo(
-                    target.getX() + 0.5D,
-                    target.getY(),
-                    target.getZ() + 0.5D,
-                    effectiveSpeed
-            );
+            this.mob.getNavigation().moveTo(navGoal.getX() + 0.5D, navGoal.getY(), navGoal.getZ() + 0.5D, effectiveSpeed);
             this.repathCooldown = 10;
         } else {
             this.repathCooldown--;
@@ -84,14 +90,9 @@ public final class BoryaNavigation {
                 return MoveStatus.STUCK_ABORTED;
             }
 
-            BlockPos detour = computeDetour(target, this.retryCount);
+            BlockPos detour = computeDetour(navGoal, this.retryCount);
             this.mob.getJumpControl().jump();
-            this.mob.getNavigation().moveTo(
-                    detour.getX() + 0.5D,
-                    detour.getY(),
-                    detour.getZ() + 0.5D,
-                    effectiveSpeed
-            );
+            this.mob.getNavigation().moveTo(detour.getX() + 0.5D, detour.getY(), detour.getZ() + 0.5D, effectiveSpeed);
             this.repathCooldown = 12;
             return MoveStatus.RETRYING_DETOUR;
         }

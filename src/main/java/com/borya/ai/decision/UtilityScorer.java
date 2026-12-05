@@ -43,7 +43,9 @@ public final class UtilityScorer {
 
         Map<GoalType, Double> scores = new EnumMap<>(GoalType.class);
 
-        if (snap.hostileCount() > 0) {
+        if (snap.dangerExplosiveOrBeeNearby()) {
+            scores.put(GoalType.FLEE_DANGER, 99.0D);
+        } else if (snap.hostileCount() > 0) {
             boolean canFight = skills.isUnlocked(SkillNode.FRIEND_COMBAT_SUPPORT)
                     && rel.isWillingToFightForOwner()
                     && snap.hasWeapon()
@@ -66,7 +68,7 @@ public final class UtilityScorer {
 
         double fatigue = needs.get(NeedType.FATIGUE);
         double nightBias = snap.isNight() ? 22.0D + learning.getPlayerNightHomeHabit() * 14.0D : 0.0D;
-        double rainBias = snap.isRaining() ? 10.0D : 0.0D;
+        double rainBias = snap.isRaining() ? 12.0D : 0.0D;
 
         if (hasKnownHome && !snap.nearHome() && (fatigue > 55.0D || snap.isNight() || snap.isRaining())) {
             scores.put(GoalType.RETURN_HOME_AND_REST, fatigue * 0.65D + nightBias + rainBias);
@@ -94,6 +96,9 @@ public final class UtilityScorer {
             if (snap.nearestBreedableAnimalPos() != null && snap.hasAnimalFeed()) {
                 scores.put(GoalType.TEND_ANIMALS, 38.0D + autonomy * 0.30D
                         + (skills.isUnlocked(SkillNode.HUSBANDRY_FEEDING) ? 10.0D : 0.0D));
+            }
+            if (!snap.isRaining() && snap.nearestLogPos() != null && (snap.hasAxe() || autonomy > 55.0D)) {
+                scores.put(GoalType.CHOP_TREE, 35.0D + autonomy * 0.30D);
             }
             if (miningEnabled && snap.nearestOrePos() != null && snap.hasPickaxe()
                     && (skills.isUnlocked(SkillNode.MINE_DARKNESS_SIGHT) || !snap.isNight())) {
