@@ -3,6 +3,7 @@ package com.borya;
 import com.borya.config.BoryaConfig;
 import com.borya.entity.ModAttachments;
 import com.borya.entity.ModEntities;
+import com.borya.interaction.BoryaChatListener;
 import com.borya.interaction.BoryaCommands;
 import com.borya.interaction.BoryaWorldEvents;
 import com.borya.interaction.ModItems;
@@ -37,8 +38,9 @@ public final class BoryaMod {
         NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onPlayerSleepCheck);
         NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onBlockBreak);
         NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onBlockPlace);
+        NeoForge.EVENT_BUS.addListener(BoryaChatListener::onServerChat);
         NeoForge.EVENT_BUS.addListener(BoryaCommands::register);
 
-        LOGGER.info("Borya Autonomous Companion initialized (v1.1.0).");
+        LOGGER.info("Borya Autonomous Companion initialized (v1.1.0 + Chat AI).");
     }
 }
