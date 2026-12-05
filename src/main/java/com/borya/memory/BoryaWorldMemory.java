@@ -1,16 +1,16 @@
 package com.borya.memory;
 
-import com.borya.BoryaMod;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 public final class BoryaWorldMemory extends SavedData {
 
@@ -29,9 +29,10 @@ public final class BoryaWorldMemory extends SavedData {
     ).apply(instance, BoryaWorldMemory::new));
 
     public static final SavedDataType<BoryaWorldMemory> TYPE = new SavedDataType<>(
-            Identifier.fromNamespaceAndPath(BoryaMod.MOD_ID, "borya_world_memory"),
-            BoryaWorldMemory::new,
-            CODEC
+            "borya_world_memory",
+            (Supplier<BoryaWorldMemory>) BoryaWorldMemory::new,
+            CODEC,
+            (DataFixTypes) null
     );
 
     private final Map<String, CompanionArchive> archives;

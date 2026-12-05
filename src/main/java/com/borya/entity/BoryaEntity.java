@@ -115,12 +115,12 @@ public class BoryaEntity extends PathfinderMob {
             this.ownerUuid = player.getUUID();
             this.setFollowing(true);
             this.setWaiting(false);
-            player.sendSystemMessage(Component.translatable("message.borya.bound_owner"));
+            player.displayClientMessage(Component.translatable("message.borya.bound_owner"), false);
             return InteractionResult.CONSUME;
         }
 
         if (!this.ownerUuid.equals(player.getUUID())) {
-            player.sendSystemMessage(Component.translatable("message.borya.not_owner"));
+            player.displayClientMessage(Component.translatable("message.borya.not_owner"), false);
             return InteractionResult.CONSUME;
         }
 
@@ -155,9 +155,9 @@ public class BoryaEntity extends PathfinderMob {
         this.setFollowing(!nextWait);
         this.brain.resetStuckState();
 
-        player.sendSystemMessage(Component.translatable(
+        player.displayClientMessage(Component.translatable(
                 nextWait ? "message.borya.follow_off" : "message.borya.follow_on"
-        ));
+        ), false);
         return InteractionResult.CONSUME;
     }
 
@@ -218,7 +218,7 @@ public class BoryaEntity extends PathfinderMob {
         this.lastDialogueTick = now;
         Player owner = getOwner();
         if (owner != null && owner.level() == serverLevel && owner.distanceToSqr(this) <= 2500.0D) {
-            owner.sendSystemMessage(Component.literal("§b[Боря]§r " + line));
+            owner.displayClientMessage(Component.literal("§b[Боря]§r " + line), false);
         }
     }
 
@@ -385,7 +385,7 @@ public class BoryaEntity extends PathfinderMob {
         return this.boryaInventory;
     }
 
-    public BoryaBrain getBrain() {
+    public BoryaBrain getBoryaBrain() {
         return this.brain;
     }
 

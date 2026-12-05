@@ -28,7 +28,7 @@ public final class BoryaAutonomousGoal extends Goal {
     @Override
     public void tick() {
         if (this.borya.level() instanceof ServerLevel serverLevel) {
-            this.borya.getBrain().serverTick(serverLevel);
+            this.borya.getBoryaBrain().serverTick(serverLevel);
         }
     }
 }

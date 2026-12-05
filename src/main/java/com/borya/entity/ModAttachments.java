@@ -17,7 +17,7 @@ public final class ModAttachments {
             ATTACHMENT_TYPES.register(
                     "borya_world_spawned",
                     () -> AttachmentType.builder(() -> false)
-                            .serialize(Codec.BOOL)
+                            .serialize(Codec.BOOL.fieldOf("borya_world_spawned"))
                             .build()
             );
 

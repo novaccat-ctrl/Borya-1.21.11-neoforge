@@ -52,8 +52,8 @@ public final class BoryaCommands {
         }
         source.sendSuccess(() -> Component.literal(String.format(
                 "Боря | Состояние: %s | Цель: %s | HP: %.1f/%.1f | Дружба: %s",
-                borya.getBrain().getCurrentState().getRuTitle(),
-                borya.getBrain().getCurrentGoal().getRuTitle(),
+                borya.getBoryaBrain().getCurrentState().getRuTitle(),
+                borya.getBoryaBrain().getCurrentGoal().getRuTitle(),
                 borya.getHealth(),
                 borya.getMaxHealth(),
                 borya.getRelationships().getTier().getRuTitle()
@@ -78,7 +78,7 @@ public final class BoryaCommands {
             source.sendFailure(Component.literal("Боря поблизости не найден."));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal(borya.getBrain().getDiagnostics().formatSummary()), false);
+        source.sendSuccess(() -> Component.literal(borya.getBoryaBrain().getDiagnostics().formatSummary()), false);
         return 1;
     }
 
@@ -88,7 +88,7 @@ public final class BoryaCommands {
             source.sendFailure(Component.literal("Боря поблизости не найден."));
             return 0;
         }
-        borya.getBrain().resetStuckState();
+        borya.getBoryaBrain().resetStuckState();
         source.sendSuccess(() -> Component.literal("Навигация и текущий план Бори сброшены."), false);
         return 1;
     }

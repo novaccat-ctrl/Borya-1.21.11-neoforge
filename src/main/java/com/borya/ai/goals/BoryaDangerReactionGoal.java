@@ -15,6 +15,6 @@ public class BoryaDangerReactionGoal extends PanicGoal {
 
     @Override
     protected boolean shouldPanic() {
-        return this.borya.getBrain().getCurrentState() == BoryaState.FLEEING || this.borya.isOnFire();
+        return this.borya.getBoryaBrain().getCurrentState() == BoryaState.FLEEING || this.borya.isOnFire();
     }
 }

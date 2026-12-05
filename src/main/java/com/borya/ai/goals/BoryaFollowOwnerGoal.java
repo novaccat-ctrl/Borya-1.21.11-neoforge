@@ -29,7 +29,7 @@ public class BoryaFollowOwnerGoal extends Goal {
     @Override
     public boolean canUse() {
         if (!this.borya.isFollowing() || this.borya.isWaiting() || this.borya.isUnconscious()
-                || this.borya.getBrain().getCurrentState() == BoryaState.FLEEING) {
+                || this.borya.getBoryaBrain().getCurrentState() == BoryaState.FLEEING) {
             return false;
         }
         Player candidate = this.resolveTargetPlayer();

@@ -63,8 +63,8 @@ public record BoryaSyncPayload(
         }
         return new BoryaSyncPayload(
                 borya.getId(),
-                borya.getBrain().getCurrentState().getRuTitle(),
-                borya.getBrain().getCurrentGoal().getRuTitle(),
+                borya.getBoryaBrain().getCurrentState().getRuTitle(),
+                borya.getBoryaBrain().getCurrentGoal().getRuTitle(),
                 borya.getLastDialogue(),
                 borya.getHealth(),
                 borya.getMaxHealth(),
@@ -83,7 +83,7 @@ public record BoryaSyncPayload(
                 borya.getSkills().unlockedIds(),
                 mems,
                 places,
-                borya.getBrain().getDiagnostics().formatSummary(),
+                borya.getBoryaBrain().getDiagnostics().formatSummary(),
                 borya.getBoryaInventory().getUsedSlots(),
                 borya.getBoryaInventory().getContainerSize()
         );

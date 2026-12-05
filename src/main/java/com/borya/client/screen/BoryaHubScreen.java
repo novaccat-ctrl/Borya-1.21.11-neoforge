@@ -105,7 +105,7 @@ public final class BoryaHubScreen extends Screen {
         int left = (this.width - 340) / 2;
         int top = (this.height - 230) / 2;
         graphics.fill(left - 6, top - 6, left + 346, top + 236, 0xCC12161E);
-        graphics.submitOutline(left - 6, top - 6, 352, 242, 0xFF5A8BB0);
+        drawOutline(graphics, left - 6, top - 6, 352, 242, 0xFF5A8BB0);
 
         super.render(graphics, mouseX, mouseY, partialTick);
 
@@ -177,6 +177,13 @@ public final class BoryaHubScreen extends Screen {
 
     private static String trim(String text, int max) {
         return text.length() <= max ? text : text.substring(0, max - 1) + "…";
+    }
+
+    private static void drawOutline(GuiGraphics g, int x, int y, int w, int h, int color) {
+        g.fill(x, y, x + w, y + 1, color);
+        g.fill(x, y + h - 1, x + w, y + h, color);
+        g.fill(x, y, x + 1, y + h, color);
+        g.fill(x + w - 1, y, x + w, y + h, color);
     }
 
     @Override

@@ -97,9 +97,9 @@ public final class BoryaWorldEvents {
                     .stream()
                     .findFirst()
                     .ifPresent(borya -> {
-                        if (!borya.getBrain().isReadyToSleep()) {
+                        if (!borya.getBoryaBrain().isReadyToSleep()) {
                             player.displayClientMessage(Component.literal(
-                                    "Боря ещё не отдыхает (" + borya.getBrain().getCurrentState().getRuTitle() + ")"
+                                    "Боря ещё не отдыхает (" + borya.getBoryaBrain().getCurrentState().getRuTitle() + ")"
                             ), true);
                         }
                     });

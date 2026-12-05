@@ -49,39 +49,39 @@ public final class BoryaNetworking {
             case FOLLOW -> {
                 borya.setWaiting(false);
                 borya.setFollowing(true);
-                borya.getBrain().requestGoal(GoalType.FOLLOW_OWNER);
+                borya.getBoryaBrain().requestGoal(GoalType.FOLLOW_OWNER);
                 player.sendSystemMessage(Component.translatable("message.borya.follow_on"));
             }
             case WAIT -> {
                 borya.setWaiting(true);
                 borya.setFollowing(false);
-                borya.getBrain().requestGoal(GoalType.WAIT_AT_POST);
+                borya.getBoryaBrain().requestGoal(GoalType.WAIT_AT_POST);
                 player.sendSystemMessage(Component.translatable("message.borya.follow_off"));
             }
             case RETURN_HOME -> {
                 borya.setWaiting(false);
-                borya.getBrain().requestGoal(GoalType.RETURN_HOME_AND_REST);
+                borya.getBoryaBrain().requestGoal(GoalType.RETURN_HOME_AND_REST);
                 borya.say(DialogueContext.Situation.RETURNING_HOME, "");
             }
             case EXPLORE -> {
                 borya.setWaiting(false);
-                borya.getBrain().requestGoal(GoalType.EXPLORE_AREA);
+                borya.getBoryaBrain().requestGoal(GoalType.EXPLORE_AREA);
                 borya.say(DialogueContext.Situation.JOURNEY_START, "");
             }
             case REST -> {
                 borya.setWaiting(false);
-                borya.getBrain().requestGoal(GoalType.SLEEP_OR_REST);
+                borya.getBoryaBrain().requestGoal(GoalType.SLEEP_OR_REST);
                 borya.say(DialogueContext.Situation.RESTING, "");
             }
             case HELP -> {
                 borya.setWaiting(false);
-                borya.getBrain().requestGoal(GoalType.TEND_FARM);
+                borya.getBoryaBrain().requestGoal(GoalType.TEND_FARM);
             }
             case ADVENTURE_TOGETHER -> {
                 borya.setWaiting(false);
                 borya.setFollowing(true);
                 borya.getRelationships().onAdventureTogether();
-                borya.getBrain().requestGoal(GoalType.FOLLOW_OWNER);
+                borya.getBoryaBrain().requestGoal(GoalType.FOLLOW_OWNER);
                 borya.say(DialogueContext.Situation.JOURNEY_START, "");
             }
             case MARK_BED -> {
@@ -103,14 +103,14 @@ public final class BoryaNetworking {
                 }
             }
             case DIAGNOSTIC_MARK -> {
-                borya.getBrain().getDiagnostics().recordNote("USER_MARK: " + payload.argument());
+                borya.getBoryaBrain().getDiagnostics().recordNote("USER_MARK: " + payload.argument());
                 BoryaMod.LOGGER.info("BORYA DIAGNOSTIC SNAPSHOT | Entity={} | State={} | Goal={} | {}",
                         borya.getUUID(),
-                        borya.getBrain().getCurrentState(),
-                        borya.getBrain().getCurrentGoal(),
-                        borya.getBrain().getDiagnostics().formatSummary());
+                        borya.getBoryaBrain().getCurrentState(),
+                        borya.getBoryaBrain().getCurrentGoal(),
+                        borya.getBoryaBrain().getDiagnostics().formatSummary());
                 player.sendSystemMessage(Component.literal("§7[Боря Диагностика] Момент зафиксирован: "
-                        + borya.getBrain().getDiagnostics().formatSummary()));
+                        + borya.getBoryaBrain().getDiagnostics().formatSummary()));
             }
             case WAKE_UP -> borya.wakeUp();
             case REQUEST_SYNC -> {

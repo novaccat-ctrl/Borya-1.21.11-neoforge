@@ -45,9 +45,16 @@ public final class BoryaCommandWheelScreen extends Screen {
         int cx = this.width / 2;
         int cy = this.height / 2;
         graphics.fill(cx - 48, cy - 14, cx + 48, cy + 14, 0xCC12161E);
-        graphics.submitOutline(cx - 48, cy - 14, 96, 28, 0xFF5A8BB0);
+        drawOutline(graphics, cx - 48, cy - 14, 96, 28, 0xFF5A8BB0);
         graphics.drawCenteredString(this.font, "Боря (R)", cx, cy - 4, 0xFFFFFFFF);
         super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    private static void drawOutline(GuiGraphics g, int x, int y, int w, int h, int color) {
+        g.fill(x, y, x + w, y + 1, color);
+        g.fill(x, y + h - 1, x + w, y + h, color);
+        g.fill(x, y, x + 1, y + h, color);
+        g.fill(x + w - 1, y, x + w, y + h, color);
     }
 
     @Override
