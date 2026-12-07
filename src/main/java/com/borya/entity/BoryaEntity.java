@@ -102,7 +102,6 @@ public class BoryaEntity extends PathfinderMob {
         this.setPersistenceRequired();
         if (this.getNavigation() instanceof GroundPathNavigation groundNav) {
             groundNav.setCanOpenDoors(true);
-            groundNav.setCanPassDoors(true);
         }
     }
 
