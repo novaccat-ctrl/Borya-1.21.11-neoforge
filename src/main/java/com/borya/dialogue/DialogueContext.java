@@ -40,6 +40,9 @@ public record DialogueContext(
         CHOPPING_WOOD,
         CHEST_TOOK_FOOD,
         TNT_PANIC,
-        CURIOUS_INSPECT
+        CURIOUS_INSPECT,
+        INSPECT_CHEST,
+        BORED_CHAT,
+        OPEN_DOOR_FUN
     }
 }

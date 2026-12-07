@@ -18,6 +18,7 @@ public record ActionStep(
         WAIT_IN_PLACE,
         PICKUP_ITEM_DROP,
         STORE_IN_CHEST,
+        PEEK_IN_CHEST,
         HARVEST_CROP,
         FEED_ANIMAL,
         CHOP_LOG_BLOCK,

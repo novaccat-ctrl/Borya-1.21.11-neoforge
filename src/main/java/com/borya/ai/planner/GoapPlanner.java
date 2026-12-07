@@ -64,6 +64,13 @@ public final class GoapPlanner {
                     steps.add(new ActionStep(ActionType.STORE_IN_CHEST, snap.nearestChestPos(), "Складываю лишнее в сундук"));
                 }
             }
+            case INSPECT_CHEST -> {
+                if (snap.nearestChestPos() == null) {
+                    return null;
+                }
+                steps.add(new ActionStep(ActionType.MOVE_TO, snap.nearestChestPos(), "Подхожу к сундуку"));
+                steps.add(new ActionStep(ActionType.PEEK_IN_CHEST, snap.nearestChestPos(), "Заглядываю в сундук"));
+            }
             case TEND_FARM -> {
                 if (snap.nearestMatureCropPos() == null) {
                     return null;
@@ -98,7 +105,7 @@ public final class GoapPlanner {
                 }
                 steps.add(new ActionStep(ActionType.CRAFT_USEFUL_ITEM, snap.nearestCraftingTablePos(), "Мастерю предмет"));
             }
-            case EXPLORE_AREA -> steps.add(new ActionStep(ActionType.WANDER_EXPLORE, null, "Осматриваю окрестности"));
+            case EXPLORE_AREA -> steps.add(new ActionStep(ActionType.WANDER_EXPLORE, null, "Любопытно гуляю"));
             case IDLE_OBSERVE -> steps.add(new ActionStep(ActionType.WAIT_IN_PLACE, snap.boryaPos(), "Стою рядом"));
         }
 

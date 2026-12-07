@@ -66,20 +66,26 @@ public final class UtilityScorer {
             scores.put(GoalType.EAT_FOOD, (65.0D - hunger) * 1.45D);
         }
 
+        // Ночью при наличии дома/кровати — сильное стремление пойти спать в свою кровать
         double fatigue = needs.get(NeedType.FATIGUE);
-        double nightBias = snap.isNight() ? 22.0D + learning.getPlayerNightHomeHabit() * 14.0D : 0.0D;
-        double rainBias = snap.isRaining() ? 12.0D : 0.0D;
+        double nightSleepBoost = snap.isNight() ? 58.0D + learning.getPlayerNightHomeHabit() * 12.0D : 0.0D;
+        double rainBias = snap.isRaining() ? 14.0D : 0.0D;
 
         if (hasKnownHome && !snap.nearHome() && (fatigue > 55.0D || snap.isNight() || snap.isRaining())) {
-            scores.put(GoalType.RETURN_HOME_AND_REST, fatigue * 0.65D + nightBias + rainBias);
-        } else if (fatigue > 62.0D || (snap.isNight() && snap.nearHome())) {
-            scores.put(GoalType.SLEEP_OR_REST, fatigue * 0.72D + nightBias * 0.8D);
+            scores.put(GoalType.RETURN_HOME_AND_REST, nightSleepBoost + fatigue * 0.40D + rainBias);
+        } else if (fatigue > 62.0D || (snap.isNight() && (snap.nearHome() || snap.nearestBedPos() != null))) {
+            scores.put(GoalType.SLEEP_OR_REST, nightSleepBoost + fatigue * 0.45D);
         }
 
+        // Следование за владельцем приоритетно ТОЛЬКО если владелец реально отошёл (> 4.5 блоков)
         if (explicitFollowMode && snap.ownerPresent()) {
-            double socialDeficit = Math.max(0.0D, 80.0D - needs.get(NeedType.SOCIAL));
-            double distBonus = Math.min(35.0D, snap.distanceToOwner() * 2.1D);
-            scores.put(GoalType.FOLLOW_OWNER, 42.0D + distBonus + socialDeficit * 0.25D);
+            if (snap.distanceToOwner() > 4.5D) {
+                double socialDeficit = Math.max(0.0D, 80.0D - needs.get(NeedType.SOCIAL));
+                double distBonus = Math.min(40.0D, snap.distanceToOwner() * 2.4D);
+                scores.put(GoalType.FOLLOW_OWNER, 48.0D + distBonus + socialDeficit * 0.2D);
+            } else {
+                scores.put(GoalType.FOLLOW_OWNER, 16.0D);
+            }
         }
 
         if (autonomyEnabled) {
@@ -87,37 +93,41 @@ public final class UtilityScorer {
             double exploration = needs.get(NeedType.EXPLORATION);
 
             if (snap.nearestItemDropPos() != null || (snap.inventoryAlmostFull() && snap.nearestChestPos() != null)) {
-                scores.put(GoalType.PICKUP_AND_STORE, 46.0D + (snap.inventoryAlmostFull() ? 18.0D : 0.0D));
+                scores.put(GoalType.PICKUP_AND_STORE, 48.0D + (snap.inventoryAlmostFull() ? 18.0D : 0.0D));
+            }
+            if (snap.nearestChestPos() != null && (!snap.hasFoodInInventory() || !snap.hasPickaxe() || autonomy > 42.0D)) {
+                double chestUrgency = (!snap.hasFoodInInventory() && hunger < 48.0D) ? 58.0D : (34.0D + autonomy * 0.25D);
+                scores.put(GoalType.INSPECT_CHEST, chestUrgency);
             }
             if (farmingEnabled && snap.nearestMatureCropPos() != null) {
-                scores.put(GoalType.TEND_FARM, 40.0D + autonomy * 0.35D
+                scores.put(GoalType.TEND_FARM, 42.0D + autonomy * 0.35D
                         + (skills.isUnlocked(SkillNode.FARMING_HARVEST) ? 10.0D : 0.0D));
             }
             if (snap.nearestBreedableAnimalPos() != null && snap.hasAnimalFeed()) {
-                scores.put(GoalType.TEND_ANIMALS, 38.0D + autonomy * 0.30D
+                scores.put(GoalType.TEND_ANIMALS, 40.0D + autonomy * 0.30D
                         + (skills.isUnlocked(SkillNode.HUSBANDRY_FEEDING) ? 10.0D : 0.0D));
             }
-            if (!snap.isRaining() && snap.nearestLogPos() != null && (snap.hasAxe() || autonomy > 55.0D)) {
-                scores.put(GoalType.CHOP_TREE, 35.0D + autonomy * 0.30D);
+            if (!snap.isRaining() && snap.nearestLogPos() != null && (snap.hasAxe() || autonomy > 45.0D)) {
+                scores.put(GoalType.CHOP_TREE, 36.0D + autonomy * 0.32D);
             }
             if (miningEnabled && snap.nearestOrePos() != null && snap.hasPickaxe()
                     && (skills.isUnlocked(SkillNode.MINE_DARKNESS_SIGHT) || !snap.isNight())) {
-                scores.put(GoalType.MINE_ORE, 37.0D + autonomy * 0.32D);
+                scores.put(GoalType.MINE_ORE, 38.0D + autonomy * 0.32D);
             }
             if (canCraftSomething && (snap.nearestCraftingTablePos() != null || snap.nearHome())) {
-                scores.put(GoalType.CRAFT_GEAR, 41.0D + autonomy * 0.28D);
+                scores.put(GoalType.CRAFT_GEAR, 42.0D + autonomy * 0.28D);
             }
-            if (!snap.isNight() && hunger > 45.0D && fatigue < 65.0D) {
+            if (hunger > 35.0D && fatigue < 75.0D) {
                 double riskPenalty = snap.currentRegionRisk() * 25.0D;
-                scores.put(GoalType.EXPLORE_AREA, Math.max(5.0D, 20.0D + exploration * 0.45D - riskPenalty));
+                scores.put(GoalType.EXPLORE_AREA, Math.max(18.0D, 32.0D + exploration * 0.45D - riskPenalty));
             }
         }
 
         if (playerRequestedGoal != null) {
-            scores.merge(playerRequestedGoal, 40.0D, Double::sum);
+            scores.merge(playerRequestedGoal, 45.0D, Double::sum);
         }
 
-        scores.putIfAbsent(GoalType.IDLE_OBSERVE, 12.0D);
+        scores.putIfAbsent(GoalType.IDLE_OBSERVE, 10.0D);
 
         GoalType bestGoal = GoalType.IDLE_OBSERVE;
         double bestScore = -1.0D;

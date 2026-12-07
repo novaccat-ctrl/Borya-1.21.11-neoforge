@@ -9,6 +9,7 @@ public enum GoalType {
     FOLLOW_OWNER("Следовать за владельцем", BoryaState.FOLLOWING, false),
     WAIT_AT_POST("Ждать на месте", BoryaState.WAITING, true),
     PICKUP_AND_STORE("Собрать и сложить ресурсы", BoryaState.STORING, false),
+    INSPECT_CHEST("Заглянуть в сундук", BoryaState.PEEKING_CHEST, false),
     TEND_FARM("Ухаживать за урожаем", BoryaState.FARMING, false),
     TEND_ANIMALS("Покормить животных", BoryaState.HUSBANDRY, false),
     CHOP_TREE("Нарубить дерева", BoryaState.WOODCUTTING, false),

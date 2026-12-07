@@ -10,7 +10,7 @@ import java.util.Random;
 
 public final class BoryaDialogueSystem {
 
-    private static final int RECENT_HISTORY_LIMIT = 8;
+    private static final int RECENT_HISTORY_LIMIT = 10;
     private final Deque<String> recentLines = new ArrayDeque<>();
     private final Random random = new Random();
 
@@ -40,11 +40,11 @@ public final class BoryaDialogueSystem {
 
         switch (ctx.situation()) {
             case FIRST_MEETING -> {
-                list.add("Мяу! Я Боря, твой пушистый спутник. Нажми R для команд или напиши мне в чат!");
-                list.add("Привет! Я Боря — держусь рядом. Можешь говорить со мной прямо в чате или через R.");
+                list.add("Мяу! Я Боря, твой пушистый спутник. Можешь писать мне прямо в чат или нажать R!");
+                list.add("Привет! Я Боря — буду бегать вокруг и помогать. Напиши «Боря, пошли» или открой R.");
             }
             case RETURNING_HOME -> {
-                list.add(ctx.isNight() ? "Стемнело, бегу домой к тёплой кровати." : "Пора домой — переведу дух.");
+                list.add(ctx.isNight() ? "Стемнело, бегу домой к тёплой кровати." : "Пора домой — проверю сундуки и отдохну.");
                 if (friendly) list.add("Дома и стены греют, особенно вместе с тобой.");
             }
             case JOURNEY_START -> {
@@ -80,7 +80,7 @@ public final class BoryaDialogueSystem {
             case CRAFTING_DONE -> list.add("Лапками смастерил: " + ctx.detail() + ".");
             case HUNGRY_COMPLAINT -> {
                 list.add("Живот урчит... нет ли чего-нибудь вкусного?");
-                list.add("Проголодался я! Пойду поищу еду.");
+                list.add("Проголодался я! Пойду загляну в сундук или поищу еду.");
             }
             case WALLED_IN_WARNING -> list.add("Эй, зачем ты меня замуровал?! Открой проход!");
             case WALLED_IN_LEAVE -> list.add("Так с друзьями не поступают... Я ухожу сам по себе.");
@@ -143,12 +143,36 @@ public final class BoryaDialogueSystem {
                         list.add("Смотри, там в камне что-то блестит!");
                         list.add("Интересная жила... потрогать бы лапкой.");
                     }
+                    case "workbench" -> list.add("Хм... чего бы такого на верстаке смастерить?");
+                    case "animal" -> list.add("Привет, зверушка! Познакомимся?");
                     default -> {
-                        list.add("Хм... любопытная штуковина.");
+                        list.add("Хм... любопытная штуковина!");
                         list.add("Ого, дай-ка поближе рассмотрю!");
                     }
                 }
             }
+            case INSPECT_CHEST -> {
+                String detail = ctx.detail() == null ? "" : ctx.detail();
+                if ("empty".equals(detail)) {
+                    list.add("Заглянул в сундук — а там пустовато...");
+                    list.add("Проверил сундук. Надо бы его пополнить!");
+                } else if ("took_tool".equals(detail)) {
+                    list.add("О! Нашёл инструмент в сундуке, беру себе!");
+                } else {
+                    list.add("Мрр, сколько добра у тебя в сундуке!");
+                    list.add("Открыл сундук, проверил запасы — всё на месте.");
+                }
+            }
+            case BORED_CHAT -> {
+                list.add("Мяу! Что стоим? Пошли погуляем или покопаем!");
+                list.add("Мрр... побегаю немного вокруг, осмотрюсь.");
+                list.add("Эй, не скучай! Можешь дать мне кирку или попросить нарубить дров.");
+                list.add("Ушки чешутся — хочется новых приключений!");
+                if (ctx.isNight()) {
+                    list.add("Темно уже... где бы прилечь отдохнуть?");
+                }
+            }
+            case OPEN_DOOR_FUN -> list.add("Сам дверь открыл — лапами умею!");
         }
         return list;
     }

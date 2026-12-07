@@ -243,8 +243,9 @@ public final class BoryaWorldEvents {
                     .findFirst()
                     .ifPresent(borya -> {
                         if (!borya.getBoryaBrain().isReadyToSleep()) {
+                            borya.getBoryaBrain().requestGoal(GoalType.RETURN_HOME_AND_REST);
                             player.displayClientMessage(Component.literal(
-                                    "Боря ещё не отдыхает (" + borya.getBoryaBrain().getCurrentState().getRuTitle() + ")"
+                                    "Боря бежит в свою кровать (" + borya.getBoryaBrain().getCurrentState().getRuTitle() + ")"
                             ), true);
                         }
                     });

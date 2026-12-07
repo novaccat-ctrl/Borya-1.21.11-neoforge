@@ -35,6 +35,8 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
@@ -89,6 +91,10 @@ public class BoryaEntity extends PathfinderMob {
     public BoryaEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
         this.setPersistenceRequired();
+        if (this.getNavigation() instanceof GroundPathNavigation groundNav) {
+            groundNav.setCanOpenDoors(true);
+            groundNav.setCanPassDoors(true);
+        }
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -117,7 +123,8 @@ public class BoryaEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new BoryaAutonomousGoal(this));
+        this.goalSelector.addGoal(1, new OpenDoorGoal(this, true));
+        this.goalSelector.addGoal(2, new BoryaAutonomousGoal(this));
         this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
     }
@@ -295,7 +302,14 @@ public class BoryaEntity extends PathfinderMob {
         Player owner = getOwner();
         if (owner != null && owner.level() == serverLevel && owner.distanceToSqr(this) <= 2500.0D) {
             owner.displayClientMessage(Component.literal("§e" + line), true);
-            if (urgent) {
+            boolean chatEcho = urgent
+                    || situation == DialogueContext.Situation.BORED_CHAT
+                    || situation == DialogueContext.Situation.INSPECT_CHEST
+                    || situation == DialogueContext.Situation.CHEST_TOOK_FOOD
+                    || situation == DialogueContext.Situation.HOUSE_PROGRESS
+                    || situation == DialogueContext.Situation.CURIOUS_INSPECT
+                    || situation == DialogueContext.Situation.OPEN_DOOR_FUN;
+            if (chatEcho) {
                 owner.displayClientMessage(Component.literal("§b[Боря]§r " + line), false);
             }
         }

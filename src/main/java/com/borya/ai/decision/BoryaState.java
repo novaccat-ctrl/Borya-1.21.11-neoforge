@@ -15,8 +15,9 @@ public enum BoryaState {
     MINING("Добывает руду"),
     WOODCUTTING("Рубит дерево"),
     CRAFTING("Мастерит"),
-    EXPLORING("Исследует мир"),
+    EXPLORING("Любопытно гуляет"),
     STORING("Убирает вещи в сундук"),
+    PEEKING_CHEST("Заглядывает в сундук"),
     UNCONSCIOUS("Без сил");
 
     private final String ruTitle;
