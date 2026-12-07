@@ -173,6 +173,17 @@ public final class BoryaWorldEvents {
         if (!(player.level() instanceof ServerLevel level)) {
             return;
         }
+        if (event.getState().getBlock() instanceof BedBlock) {
+            String dim = level.dimension().identifier().toString();
+            level.getEntitiesOfClass(BoryaEntity.class, player.getBoundingBox().inflate(32.0D),
+                            b -> b.isAlive() && player.getUUID().equals(b.getOwnerUuid()))
+                    .forEach(borya -> borya.getMemory().getBed(dim).ifPresent(bed -> {
+                        if (bed.toBlockPos().distSqr(event.getPos()) <= 2.25D) {
+                            borya.onBedBroken(level, player);
+                        }
+                    }));
+            return;
+        }
         if (!event.getState().is(BlockTags.LOGS)) {
             return;
         }

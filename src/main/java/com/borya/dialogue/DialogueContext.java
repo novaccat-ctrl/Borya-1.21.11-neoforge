@@ -43,6 +43,9 @@ public record DialogueContext(
         CURIOUS_INSPECT,
         INSPECT_CHEST,
         BORED_CHAT,
-        OPEN_DOOR_FUN
+        OPEN_DOOR_FUN,
+        BED_BROKEN,
+        SPECIAL_GIFT,
+        TOTEM_SAVED
     }
 }

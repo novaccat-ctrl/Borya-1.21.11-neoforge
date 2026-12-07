@@ -112,6 +112,10 @@ public final class BoryaMemory {
                 .findFirst();
     }
 
+    public void forgetBed() {
+        this.spatial.removeIf(loc -> "BED".equals(loc.kind()));
+    }
+
     public Optional<KnownLocation> getBed(String dimension) {
         return this.spatial.stream()
                 .filter(loc -> "BED".equals(loc.kind()) && loc.dimension().equals(dimension))

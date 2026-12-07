@@ -173,6 +173,27 @@ public final class BoryaDialogueSystem {
                 }
             }
             case OPEN_DOOR_FUN -> list.add("Сам дверь открыл — лапами умею!");
+            case BED_BROKEN -> {
+                list.add("Кровать пропала... Это знак. Плохой.");
+                list.add("Эй! Ты зачем мою кровать сломал?!");
+            }
+            case SPECIAL_GIFT -> {
+                String kind = ctx.detail() == null ? "" : ctx.detail();
+                switch (kind) {
+                    case "totem" -> {
+                        list.add("Какой странный золотой тотем... и красивый. Спасибо!");
+                        list.add("Ого, тотем! С ним мне спокойнее, спасибо!");
+                    }
+                    case "fish" -> {
+                        list.add("РЫБКА! Мурр, ты лучший, спасибо!");
+                        list.add("Свежая рыбка! Обожаю тебя!");
+                    }
+                    case "gem" -> list.add("Блестит как мои глаза! Уберу в рюкзак, спасибо!");
+                    case "gold_apple" -> list.add("Золотое яблочко! Спасибо, буду беречь!");
+                    default -> list.add("Спасибо за подарок!");
+                }
+            }
+            case TOTEM_SAVED -> list.add("МЯУ!! Тотем сработал — я чуть не погиб!");
         }
         return list;
     }

@@ -13,6 +13,8 @@ import com.borya.needs.NeedType;
 import com.borya.relationships.BoryaRelationships;
 import com.borya.skills.BoryaSkills;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -40,7 +42,10 @@ import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -170,11 +175,28 @@ public class BoryaEntity extends PathfinderMob {
                 }
                 this.relationships.onGiftReceived(favorite);
                 this.needs.onSocialInteraction();
-                this.equipBestGearFromInventory();
+                // Показываем подарок прямо в лапке Бори
+                ItemStack prevHand = this.getMainHandItem().copy();
+                if (this.boryaInventory.consumeItem(gift.getItem(), 1)) {
+                    this.setItemSlot(EquipmentSlot.MAINHAND, gift.copy());
+                    if (!prevHand.isEmpty()) {
+                        this.boryaInventory.addItem(prevHand);
+                    }
+                } else {
+                    this.equipBestGearFromInventory();
+                }
                 this.setMoodCode(1);
+                if (this.level() instanceof ServerLevel sl) {
+                    spawnMoodParticles(sl, ParticleTypes.HEART, 5);
+                }
                 this.memory.addEpisode(this.level().getGameTime(), "social",
                         "Получил подарок: " + gift.getHoverName().getString(), this.blockPosition(), 3);
-                say(DialogueContext.Situation.GIFT_RECEIVED, gift.getHoverName().getString());
+                String specialKind = classifySpecialGift(gift);
+                if (specialKind != null) {
+                    say(DialogueContext.Situation.SPECIAL_GIFT, specialKind);
+                } else {
+                    say(DialogueContext.Situation.GIFT_RECEIVED, gift.getHoverName().getString());
+                }
                 this.level().playSound(null, getX(), getY(), getZ(), SoundEvents.CAT_PURR, getSoundSource(), 0.85F, 1.15F);
                 return InteractionResult.CONSUME;
             }
@@ -197,6 +219,11 @@ public class BoryaEntity extends PathfinderMob {
         if (this.isUnconscious() && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
+        if (this.getHealth() - amount <= 0.0F && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            if (tryUseTotemOfUndying(level)) {
+                return false;
+            }
+        }
         boolean damaged = super.hurtServer(level, damageSource, amount);
         if (damaged && this.isAlive()) {
             this.learning.recordDangerAt(this.blockPosition());
@@ -206,6 +233,7 @@ public class BoryaEntity extends PathfinderMob {
             this.setMoodCode(2);
             if (damageSource.getEntity() instanceof Player attacker && attacker.getUUID().equals(this.ownerUuid)) {
                 this.relationships.onFriendlyFireOrHarm();
+                spawnMoodParticles(level, ParticleTypes.ANGRY_VILLAGER, 4);
             }
             level.playSound(null, getX(), getY(), getZ(), SoundEvents.CAT_HURT, getSoundSource(), 0.85F, 1.0F);
             this.memory.addEpisode(level.getGameTime(), "danger",
@@ -249,6 +277,53 @@ public class BoryaEntity extends PathfinderMob {
         this.setHealth(this.getMaxHealth());
         this.setUnconscious(false);
         this.setSleepingOnBed(false);
+    }
+
+    private boolean tryUseTotemOfUndying(ServerLevel level) {
+        boolean consumed = false;
+        if (this.getMainHandItem().is(Items.TOTEM_OF_UNDYING)) {
+            this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            consumed = true;
+        } else if (this.boryaInventory.consumeItem(Items.TOTEM_OF_UNDYING, 1)) {
+            consumed = true;
+        }
+        if (!consumed) {
+            return false;
+        }
+        this.setHealth(6.0F);
+        this.removeAllEffects();
+        this.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 1));
+        this.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1));
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, getX(), getY() + 1.0D, getZ(), 28, 0.4D, 0.6D, 0.4D, 0.25D);
+        level.playSound(null, getX(), getY(), getZ(), SoundEvents.TOTEM_USE, getSoundSource(), 1.0F, 1.0F);
+        this.setMoodCode(2);
+        say(DialogueContext.Situation.TOTEM_SAVED, "");
+        return true;
+    }
+
+    @Nullable
+    private static String classifySpecialGift(ItemStack stack) {
+        if (stack.is(Items.TOTEM_OF_UNDYING)) return "totem";
+        if (stack.is(Items.COD) || stack.is(Items.SALMON) || stack.is(Items.COOKED_COD)
+                || stack.is(Items.COOKED_SALMON) || stack.is(Items.TROPICAL_FISH)) return "fish";
+        if (stack.is(Items.DIAMOND) || stack.is(Items.EMERALD)) return "gem";
+        if (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)) return "gold_apple";
+        return null;
+    }
+
+    public void spawnMoodParticles(ServerLevel level, SimpleParticleType particle, int count) {
+        level.sendParticles(particle, getX(), getY() + 1.9D, getZ(), count, 0.28D, 0.2D, 0.28D, 0.02D);
+    }
+
+    public void onBedBroken(ServerLevel level, Player breaker) {
+        this.memory.forgetBed();
+        this.setSleepingOnBed(false);
+        this.brain.resetStuckState();
+        this.setMoodCode(3);
+        this.relationships.onFriendlyFireOrHarm();
+        this.getLookControl().setLookAt(breaker, 30.0F, 30.0F);
+        spawnMoodParticles(level, ParticleTypes.ANGRY_VILLAGER, 6);
+        say(DialogueContext.Situation.BED_BROKEN, "");
     }
 
     public void enterUnconsciousState() {
@@ -308,7 +383,10 @@ public class BoryaEntity extends PathfinderMob {
                     || situation == DialogueContext.Situation.CHEST_TOOK_FOOD
                     || situation == DialogueContext.Situation.HOUSE_PROGRESS
                     || situation == DialogueContext.Situation.CURIOUS_INSPECT
-                    || situation == DialogueContext.Situation.OPEN_DOOR_FUN;
+                    || situation == DialogueContext.Situation.OPEN_DOOR_FUN
+                    || situation == DialogueContext.Situation.BED_BROKEN
+                    || situation == DialogueContext.Situation.SPECIAL_GIFT
+                    || situation == DialogueContext.Situation.TOTEM_SAVED;
             if (chatEcho) {
                 owner.displayClientMessage(Component.literal("§b[Боря]§r " + line), false);
             }
