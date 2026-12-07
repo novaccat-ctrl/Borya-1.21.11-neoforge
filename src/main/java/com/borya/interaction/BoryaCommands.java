@@ -1,6 +1,7 @@
 package com.borya.interaction;
 
 import com.borya.entity.BoryaEntity;
+import com.borya.memory.BoryaWorldMemory;
 import com.borya.memory.KnownLocation;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
@@ -26,6 +27,7 @@ public final class BoryaCommands {
                 .then(Commands.literal("diag").executes(ctx -> executeDiag(ctx.getSource())))
                 .then(Commands.literal("resetstuck").executes(ctx -> executeResetStuck(ctx.getSource())))
                 .then(Commands.literal("home").executes(ctx -> executeHome(ctx.getSource())))
+                .then(Commands.literal("revive").executes(ctx -> executeRevive(ctx.getSource())))
         );
     }
 
@@ -109,5 +111,26 @@ public final class BoryaCommands {
             )), false);
         }
         return 1;
+    }
+
+    private static int executeRevive(CommandSourceStack source) {
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            return 0;
+        }
+        BoryaEntity alive = findNearestOwnedBorya(source);
+        if (alive != null) {
+            source.sendSuccess(() -> Component.literal("Боря уже жив и находится рядом!"), false);
+            return 1;
+        }
+        var backupOpt = BoryaWorldMemory.get(player.level()).getOwnerBackup(player.getUUID());
+        if (backupOpt.isEmpty()) {
+            source.sendFailure(Component.literal("Сохранённый архив Бори пока не найден."));
+            return 0;
+        }
+        if (BoryaWorldEvents.reviveForOwner(player, backupOpt.get())) {
+            return 1;
+        }
+        source.sendFailure(Component.literal("Не удалось возродить Борю."));
+        return 0;
     }
 }

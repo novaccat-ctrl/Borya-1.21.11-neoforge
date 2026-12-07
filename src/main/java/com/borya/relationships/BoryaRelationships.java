@@ -1,15 +1,43 @@
 package com.borya.relationships;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 public final class BoryaRelationships {
+
+    public static final Codec<BoryaRelationships> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.fieldOf("trust").forGetter(r -> r.trust),
+            Codec.INT.fieldOf("friendship").forGetter(r -> r.friendship),
+            Codec.INT.fieldOf("homeAttachment").forGetter(r -> r.homeAttachment),
+            Codec.INT.fieldOf("interactionLevel").forGetter(r -> r.interactionLevel),
+            Codec.INT.fieldOf("walledInWarnings").forGetter(r -> r.walledInWarnings)
+    ).apply(instance, BoryaRelationships::fromData));
 
     private int trust = 25;
     private int friendship = 25;
     private int homeAttachment = 15;
     private int interactionLevel = 10;
     private int walledInWarnings = 0;
+
+    private static BoryaRelationships fromData(int trust, int friendship, int home, int inter, int warnings) {
+        BoryaRelationships r = new BoryaRelationships();
+        r.trust = clamp(trust);
+        r.friendship = clamp(friendship);
+        r.homeAttachment = clamp(home);
+        r.interactionLevel = clamp(inter);
+        r.walledInWarnings = Math.max(0, warnings);
+        return r;
+    }
+
+    public void copyFrom(BoryaRelationships other) {
+        this.trust = other.trust;
+        this.friendship = other.friendship;
+        this.homeAttachment = other.homeAttachment;
+        this.interactionLevel = other.interactionLevel;
+        this.walledInWarnings = other.walledInWarnings;
+    }
 
     public RelationshipTier getTier() {
         return RelationshipTier.fromScores(this.trust, this.friendship);

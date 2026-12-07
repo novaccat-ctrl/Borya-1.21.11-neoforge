@@ -39,6 +39,7 @@ public final class BoryaMod {
         NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onBlockBreak);
         NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onBlockPlace);
         NeoForge.EVENT_BUS.addListener(BoryaChatListener::onServerChat);
+        NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onServerTick);
         NeoForge.EVENT_BUS.addListener(BoryaCommands::register);
 
         LOGGER.info("Borya Autonomous Companion initialized (v1.1.0 + Chat AI).");

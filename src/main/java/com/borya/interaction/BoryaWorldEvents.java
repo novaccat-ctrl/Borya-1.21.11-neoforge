@@ -11,8 +11,10 @@ import com.borya.entity.ModEntities;
 import com.borya.memory.BoryaWorldMemory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.block.BedBlock;
@@ -24,8 +26,11 @@ import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.Comparator;
+import java.util.Map;
+import java.util.UUID;
 
 public final class BoryaWorldEvents {
 
@@ -82,6 +87,85 @@ public final class BoryaWorldEvents {
         }
     }
 
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        if (server.getTickCount() % 20 != 0) {
+            return;
+        }
+        ServerLevel overworld = server.overworld();
+        long now = overworld.getGameTime();
+        BoryaWorldMemory wm = BoryaWorldMemory.get(overworld);
+        for (Map.Entry<String, BoryaWorldMemory.OwnerBackup> entry : wm.getOwnerBackupsSnapshot().entrySet()) {
+            BoryaWorldMemory.OwnerBackup backup = entry.getValue();
+            if (!backup.pendingRevive() || now < backup.reviveAtGameTime()) {
+                continue;
+            }
+            try {
+                UUID ownerUuid = UUID.fromString(entry.getKey());
+                ServerPlayer owner = server.getPlayerList().getPlayer(ownerUuid);
+                if (owner != null && owner.isAlive()) {
+                    reviveForOwner(owner, backup);
+                }
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+    }
+
+    public static boolean reviveForOwner(ServerPlayer player, BoryaWorldMemory.OwnerBackup backup) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        BoryaWorldMemory wm = BoryaWorldMemory.get(level);
+
+        boolean alreadyHere = !level.getEntitiesOfClass(BoryaEntity.class, player.getBoundingBox().inflate(96.0D),
+                b -> b.isAlive() && player.getUUID().equals(b.getOwnerUuid())).isEmpty();
+        if (alreadyHere) {
+            wm.clearPendingRevive(player.getUUID());
+            return false;
+        }
+
+        BlockPos targetOrigin = player.blockPosition();
+        String dim = level.dimension().identifier().toString();
+        var bedOpt = backup.memory().getBed(dim);
+        if (bedOpt.isPresent()) {
+            BlockPos bedPos = bedOpt.get().toBlockPos();
+            if (bedPos.distSqr(player.blockPosition()) <= 4096.0D) {
+                targetOrigin = bedPos;
+            }
+        }
+
+        BlockPos spawnPos = findSafeSpawnPosNear(level, targetOrigin);
+        BoryaEntity borya = ModEntities.BORYA.get().create(level, EntitySpawnReason.EVENT);
+        if (borya == null) {
+            return false;
+        }
+
+        borya.snapTo(
+                spawnPos.getX() + 0.5D,
+                spawnPos.getY(),
+                spawnPos.getZ() + 0.5D,
+                player.getYRot() + 180.0F,
+                0.0F
+        );
+        borya.setOwnerUuid(player.getUUID());
+        borya.setFollowing(true);
+        borya.setWaiting(false);
+        borya.finalizeSpawn(level, level.getCurrentDifficultyAt(spawnPos), EntitySpawnReason.EVENT, null);
+        borya.restoreFromBackup(backup);
+
+        if (level.addFreshEntity(borya)) {
+            wm.clearPendingRevive(player.getUUID());
+            level.playSound(null, borya.getX(), borya.getY(), borya.getZ(),
+                    SoundEvents.CAT_PURR, borya.getSoundSource(), 1.0F, 1.15F);
+            player.displayClientMessage(Component.literal(
+                    "§b[Боря]§r Мяу!.. Хорошо, что у котов девять жизней! (Потрачено жизней: "
+                            + backup.livesUsed() + ")"
+            ), false);
+            return true;
+        }
+        return false;
+    }
+
     public static void onBlockBreak(BlockEvent.BreakEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer player)) {
             return;
@@ -135,6 +219,11 @@ public final class BoryaWorldEvents {
             for (var entity : level.getAllEntities()) {
                 if (entity instanceof BoryaEntity borya) {
                     worldMem.saveArchive(borya.getUUID(), borya.getMemory(), borya.getLearning(), level.getGameTime());
+                    if (borya.getOwnerUuid() != null) {
+                        int lives = worldMem.getOwnerBackup(borya.getOwnerUuid())
+                                .map(BoryaWorldMemory.OwnerBackup::livesUsed).orElse(0);
+                        worldMem.saveOwnerBackup(borya.getOwnerUuid(), borya, false, lives, 0L);
+                    }
                 }
             }
         }

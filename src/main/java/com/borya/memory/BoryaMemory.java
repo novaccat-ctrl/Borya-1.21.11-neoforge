@@ -143,6 +143,15 @@ public final class BoryaMemory {
         return List.copyOf(this.socialNotes);
     }
 
+    public void copyFrom(BoryaMemory other) {
+        this.episodic.clear();
+        this.episodic.addAll(other.episodic);
+        this.spatial.clear();
+        this.spatial.addAll(other.spatial);
+        this.socialNotes.clear();
+        this.socialNotes.addAll(other.socialNotes);
+    }
+
     public int getEpisodicCount() {
         return this.episodic.size();
     }

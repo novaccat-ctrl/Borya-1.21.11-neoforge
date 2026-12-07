@@ -1,14 +1,25 @@
 package com.borya.skills;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class BoryaSkills {
+
+    public static final Codec<BoryaSkills> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.fieldOf("skillPoints").forGetter(s -> s.skillPoints),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).fieldOf("levels").forGetter(BoryaSkills::levelsMap),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).fieldOf("xp").forGetter(BoryaSkills::xpMap),
+            Codec.STRING.listOf().fieldOf("unlocked").forGetter(BoryaSkills::unlockedIds)
+    ).apply(instance, BoryaSkills::fromCodecData));
 
     private final EnumMap<SkillBranch, Integer> levels = new EnumMap<>(SkillBranch.class);
     private final EnumMap<SkillBranch, Integer> xp = new EnumMap<>(SkillBranch.class);
@@ -20,6 +31,40 @@ public final class BoryaSkills {
             this.levels.put(branch, 1);
             this.xp.put(branch, 0);
         }
+    }
+
+    private static BoryaSkills fromCodecData(int points, Map<String, Integer> lvlMap, Map<String, Integer> xpMap, List<String> unlockedIds) {
+        BoryaSkills s = new BoryaSkills();
+        s.skillPoints = Math.max(0, points);
+        for (SkillBranch b : SkillBranch.values()) {
+            s.levels.put(b, Math.max(1, lvlMap.getOrDefault(b.name(), 1)));
+            s.xp.put(b, Math.max(0, xpMap.getOrDefault(b.name(), 0)));
+        }
+        for (String id : unlockedIds) {
+            SkillNode node = SkillNode.byId(id);
+            if (node != null) s.unlocked.add(node);
+        }
+        return s;
+    }
+
+    public void copyFrom(BoryaSkills other) {
+        this.skillPoints = other.skillPoints;
+        this.levels.putAll(other.levels);
+        this.xp.putAll(other.xp);
+        this.unlocked.clear();
+        this.unlocked.addAll(other.unlocked);
+    }
+
+    private Map<String, Integer> levelsMap() {
+        Map<String, Integer> m = new HashMap<>();
+        this.levels.forEach((k, v) -> m.put(k.name(), v));
+        return m;
+    }
+
+    private Map<String, Integer> xpMap() {
+        Map<String, Integer> m = new HashMap<>();
+        this.xp.forEach((k, v) -> m.put(k.name(), v));
+        return m;
     }
 
     public int getLevel(SkillBranch branch) {

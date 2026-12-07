@@ -22,6 +22,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -186,6 +187,9 @@ public class BoryaEntity extends PathfinderMob {
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
+        if (this.isUnconscious() && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
         boolean damaged = super.hurtServer(level, damageSource, amount);
         if (damaged && this.isAlive()) {
             this.learning.recordDangerAt(this.blockPosition());
@@ -204,6 +208,40 @@ public class BoryaEntity extends PathfinderMob {
             }
         }
         return damaged;
+    }
+
+    @Override
+    public void die(DamageSource damageSource) {
+        super.die(damageSource);
+        if (this.level() instanceof ServerLevel serverLevel && this.ownerUuid != null) {
+            BoryaWorldMemory wm = BoryaWorldMemory.get(serverLevel);
+            int prevLives = wm.getOwnerBackup(this.ownerUuid)
+                    .map(BoryaWorldMemory.OwnerBackup::livesUsed)
+                    .orElse(0);
+            long reviveAt = serverLevel.getServer().overworld().getGameTime() + 200L;
+            wm.saveOwnerBackup(this.ownerUuid, this, true, prevLives + 1, reviveAt);
+            Player owner = getOwner();
+            if (owner != null) {
+                owner.displayClientMessage(Component.literal(
+                        "§c[Боря]§r Мяу!.. Я погиб, но у котов много жизней — вернусь через 10 сек (или /borya revive)!"
+                ), false);
+            }
+        }
+    }
+
+    public void restoreFromBackup(BoryaWorldMemory.OwnerBackup backup) {
+        this.memory.copyFrom(backup.memory());
+        this.learning.copyFrom(backup.learning());
+        this.relationships.copyFrom(backup.relationships());
+        this.skills.copyFrom(backup.skills());
+        this.boryaInventory.clearContent();
+        for (ItemStack item : backup.inventoryItems()) {
+            this.boryaInventory.addItem(item);
+        }
+        this.equipBestGearFromInventory();
+        this.setHealth(this.getMaxHealth());
+        this.setUnconscious(false);
+        this.setSleepingOnBed(false);
     }
 
     public void enterUnconsciousState() {

@@ -44,6 +44,16 @@ public final class BoryaLearning {
         this.playerNightHomeHabit = clamp01(this.playerNightHomeHabit + delta);
     }
 
+    public void copyFrom(BoryaLearning other) {
+        this.playerNightHomeHabit = other.playerNightHomeHabit;
+        this.foodPreferences.clear();
+        this.foodPreferences.putAll(other.foodPreferences);
+        this.regionRisk.clear();
+        this.regionRisk.putAll(other.regionRisk);
+        this.chestRoles.clear();
+        this.chestRoles.putAll(other.chestRoles);
+    }
+
     public double getPlayerNightHomeHabit() {
         return this.playerNightHomeHabit;
     }
