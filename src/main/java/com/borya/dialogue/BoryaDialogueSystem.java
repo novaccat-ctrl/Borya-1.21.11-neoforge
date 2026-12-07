@@ -10,9 +10,10 @@ import java.util.Random;
 
 public final class BoryaDialogueSystem {
 
-    private static final int RECENT_HISTORY_LIMIT = 10;
+    private static final int RECENT_HISTORY_LIMIT = 24;
     private final Deque<String> recentLines = new ArrayDeque<>();
     private final Random random = new Random();
+    private String lastLine = "";
 
     public String generateLine(DialogueContext ctx) {
         List<String> candidates = buildCandidates(ctx);
@@ -21,12 +22,20 @@ public final class BoryaDialogueSystem {
         }
         List<String> fresh = new ArrayList<>();
         for (String line : candidates) {
-            if (!this.recentLines.contains(line)) {
+            if (!this.recentLines.contains(line) && !line.equals(this.lastLine)) {
                 fresh.add(line);
+            }
+        }
+        if (fresh.isEmpty()) {
+            for (String line : candidates) {
+                if (!line.equals(this.lastLine)) {
+                    fresh.add(line);
+                }
             }
         }
         List<String> pool = fresh.isEmpty() ? candidates : fresh;
         String chosen = pool.get(this.random.nextInt(pool.size()));
+        this.lastLine = chosen;
         if (this.recentLines.size() >= RECENT_HISTORY_LIMIT) {
             this.recentLines.removeFirst();
         }
@@ -40,8 +49,8 @@ public final class BoryaDialogueSystem {
 
         switch (ctx.situation()) {
             case FIRST_MEETING -> {
-                list.add("Мяу! Я Боря, твой пушистый спутник. Можешь писать мне прямо в чат или нажать R!");
-                list.add("Привет! Я Боря — буду бегать вокруг и помогать. Напиши «Боря, пошли» или открой R.");
+                list.add("Мяу! Я Боря, твой пушистый спутник. Можешь писать мне в чат или нажать R!");
+                list.add("Привет! Я Боря — буду бегать рядом и помогать. Нажми R для команд!");
             }
             case RETURNING_HOME -> {
                 list.add(ctx.isNight() ? "Стемнело, бегу домой к тёплой кровати." : "Пора домой — проверю сундуки и отдохну.");
@@ -164,12 +173,21 @@ public final class BoryaDialogueSystem {
                 }
             }
             case BORED_CHAT -> {
-                list.add("Мяу! Что стоим? Пошли погуляем или покопаем!");
-                list.add("Мрр... побегаю немного вокруг, осмотрюсь.");
-                list.add("Эй, не скучай! Можешь дать мне кирку или попросить нарубить дров.");
-                list.add("Ушки чешутся — хочется новых приключений!");
-                if (ctx.isNight()) {
-                    list.add("Темно уже... где бы прилечь отдохнуть?");
+                boolean underground = "underground".equals(ctx.detail());
+                if (underground) {
+                    list.add("Эхо в пещере слышно... мяяу!");
+                    list.add("Тут прохладно под землёй, держусь рядом с факелом.");
+                    list.add("Лапки в каменной пыли — зато интересно!");
+                    list.add("Прислушиваюсь: кажется, где-то рядом течёт лава или вода...");
+                } else {
+                    list.add("Мрр... побегаю немного вокруг, осмотрюсь.");
+                    list.add("Солнышко, ветерок — красота!");
+                    list.add("Интересно, что вон за тем холмом?");
+                    list.add("Мяу! Почешешь котика за ушком?");
+                    list.add("Слышу шорох в траве — наверное, букашка пробежала.");
+                    if (friendly) {
+                        list.add("Мне просто нравится ходить рядом с тобой.");
+                    }
                 }
             }
             case OPEN_DOOR_FUN -> list.add("Сам дверь открыл — лапами умею!");

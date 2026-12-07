@@ -409,11 +409,13 @@ public final class BoryaBrain {
             } else if (snap.nearbyWildlifeKind() != null && this.borya.getRandom().nextFloat() < 0.30F) {
                 this.ambientReactionCooldown = 260;
                 sayTracked(level, DialogueContext.Situation.WILDLIFE_SPOTTED, snap.nearbyWildlifeKind());
-            } else if (snap.ownerPresent() && snap.distanceToOwner() <= 24.0D
-                    && (level.getGameTime() - this.lastSpokeGameTime) >= 300L
-                    && !this.borya.isSleepingOnBed()) {
-                this.ambientReactionCooldown = 260;
-                sayTracked(level, DialogueContext.Situation.BORED_CHAT, "");
+            } else if (snap.ownerPresent() && snap.distanceToOwner() <= 16.0D
+                    && (level.getGameTime() - this.lastSpokeGameTime) >= 1100L
+                    && !this.borya.isSleepingOnBed()
+                    && this.borya.getRandom().nextFloat() < 0.35F) {
+                this.ambientReactionCooldown = 500;
+                boolean underground = !level.canSeeSky(this.borya.blockPosition()) && this.borya.getBlockY() < 58;
+                sayTracked(level, DialogueContext.Situation.BORED_CHAT, underground ? "underground" : "surface");
             }
         }
 

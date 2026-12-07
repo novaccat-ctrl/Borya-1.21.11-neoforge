@@ -50,13 +50,13 @@ public final class BoryaNetworking {
                 borya.setWaiting(false);
                 borya.setFollowing(true);
                 borya.getBoryaBrain().requestGoal(GoalType.FOLLOW_OWNER);
-                player.sendSystemMessage(Component.translatable("message.borya.follow_on"));
+                player.displayClientMessage(Component.translatable("message.borya.follow_on"), true);
             }
             case WAIT -> {
                 borya.setWaiting(true);
                 borya.setFollowing(false);
                 borya.getBoryaBrain().requestGoal(GoalType.WAIT_AT_POST);
-                player.sendSystemMessage(Component.translatable("message.borya.follow_off"));
+                player.displayClientMessage(Component.translatable("message.borya.follow_off"), true);
             }
             case RETURN_HOME -> {
                 borya.setWaiting(false);
@@ -77,10 +77,33 @@ public final class BoryaNetworking {
                 borya.setWaiting(false);
                 borya.getBoryaBrain().requestGoal(GoalType.TEND_FARM);
             }
+            case CHOP_WOOD -> {
+                borya.setWaiting(false);
+                borya.getBoryaBrain().requestGoal(GoalType.CHOP_TREE);
+                borya.say(DialogueContext.Situation.CHOPPING_WOOD, "");
+            }
+            case MINE_ORE -> {
+                if (!borya.getBoryaInventory().hasPickaxe()) {
+                    player.displayClientMessage(Component.literal("§e[Боря]§r У меня нет кирки в рюкзаке!"), true);
+                } else {
+                    borya.setWaiting(false);
+                    borya.getBoryaBrain().requestGoal(GoalType.MINE_ORE);
+                    borya.say(DialogueContext.Situation.MINING_TOGETHER, "");
+                }
+            }
+            case FEED_ANIMALS -> {
+                if (!borya.getBoryaInventory().hasAnimalFeed()) {
+                    player.displayClientMessage(Component.literal("§e[Боря]§r Нужна пшеница или морковь в рюкзаке!"), true);
+                } else {
+                    borya.setWaiting(false);
+                    borya.getBoryaBrain().requestGoal(GoalType.TEND_ANIMALS);
+                }
+            }
             case ADVENTURE_TOGETHER -> {
                 borya.setWaiting(false);
                 borya.setFollowing(true);
                 borya.getRelationships().onAdventureTogether();
+                borya.triggerHappyJump();
                 borya.getBoryaBrain().requestGoal(GoalType.FOLLOW_OWNER);
                 borya.say(DialogueContext.Situation.JOURNEY_START, "");
             }
@@ -90,16 +113,18 @@ public final class BoryaNetworking {
                     BlockPos pos = bhr.getBlockPos();
                     if (level.getBlockState(pos).getBlock() instanceof BedBlock) {
                         borya.markBedLocation(pos);
-                        player.sendSystemMessage(Component.literal("§b[Боря]§r Кровать запомнил! Теперь я знаю, где наш дом."));
+                        borya.triggerHappyJump();
+                        player.sendSystemMessage(Component.literal("§b[Боря]§r Мурр, кровать запомнил! Теперь знаю, где спать."));
                     } else {
-                        player.sendSystemMessage(Component.literal("§e[Боря]§r Посмотри прямо на кровать, чтобы я её запомнил."));
+                        player.displayClientMessage(Component.literal("§e[Боря]§r Посмотри прямо на кровать, чтобы я её запомнил."), true);
                     }
                 }
             }
             case UNLOCK_SKILL -> {
                 SkillNode node = SkillNode.byId(payload.argument());
                 if (node != null && borya.getSkills().unlock(node)) {
-                    player.sendSystemMessage(Component.literal("§a[Боря]§r Изучен навык: " + node.getRuName()));
+                    borya.triggerHappyJump();
+                    player.displayClientMessage(Component.literal("§a[Боря]§r Изучен навык: " + node.getRuName()), true);
                 }
             }
             case DIAGNOSTIC_MARK -> {

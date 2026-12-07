@@ -4,6 +4,7 @@ import com.borya.BoryaMod;
 import com.borya.entity.BoryaEntity;
 import com.borya.memory.KnownLocation;
 import com.borya.memory.MemoryEntry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -38,7 +39,12 @@ public record BoryaSyncPayload(
         int inventoryUsedSlots,
         int inventoryTotalSlots,
         String neededHint,
-        String whereText
+        String whereText,
+        String mainHandItemId,
+        boolean hasPickaxe,
+        boolean hasAxe,
+        boolean hasWeapon,
+        boolean hasFood
 ) implements CustomPacketPayload {
 
     public static final Type<BoryaSyncPayload> TYPE =
@@ -64,6 +70,10 @@ public record BoryaSyncPayload(
             places.add(loc.label() + " (" + loc.x() + ", " + loc.y() + ", " + loc.z() + ")");
         }
         String where = String.format("X:%d Y:%d Z:%d", borya.getBlockX(), borya.getBlockY(), borya.getBlockZ());
+        String handId = borya.getMainHandItem().isEmpty()
+                ? ""
+                : BuiltInRegistries.ITEM.getKey(borya.getMainHandItem().getItem()).toString();
+        var inv = borya.getBoryaInventory();
         return new BoryaSyncPayload(
                 borya.getId(),
                 borya.getBoryaBrain().getCurrentState().getRuTitle(),
@@ -87,10 +97,15 @@ public record BoryaSyncPayload(
                 mems,
                 places,
                 borya.getBoryaBrain().getDiagnostics().formatSummary(),
-                borya.getBoryaInventory().getUsedSlots(),
-                borya.getBoryaInventory().getContainerSize(),
+                inv.getUsedSlots(),
+                inv.getContainerSize(),
                 borya.getBoryaBrain().computeNeededHint(),
-                where
+                where,
+                handId,
+                inv.hasPickaxe(),
+                inv.hasAxe(),
+                inv.hasWeapon(),
+                inv.findBestFoodSlot(borya.getLearning()) >= 0
         );
     }
 
@@ -121,6 +136,11 @@ public record BoryaSyncPayload(
         buf.writeVarInt(p.inventoryTotalSlots);
         buf.writeUtf(p.neededHint);
         buf.writeUtf(p.whereText);
+        buf.writeUtf(p.mainHandItemId);
+        buf.writeBoolean(p.hasPickaxe);
+        buf.writeBoolean(p.hasAxe);
+        buf.writeBoolean(p.hasWeapon);
+        buf.writeBoolean(p.hasFood);
     }
 
     private static BoryaSyncPayload decode(FriendlyByteBuf buf) {
@@ -150,7 +170,12 @@ public record BoryaSyncPayload(
                 buf.readVarInt(),
                 buf.readVarInt(),
                 buf.readUtf(),
-                buf.readUtf()
+                buf.readUtf(),
+                buf.readUtf(),
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readBoolean()
         );
     }
 

@@ -380,15 +380,13 @@ public class BoryaEntity extends PathfinderMob {
         if (owner != null && owner.level() == serverLevel && owner.distanceToSqr(this) <= 2500.0D) {
             owner.displayClientMessage(Component.literal("§e" + line), true);
             boolean chatEcho = urgent
-                    || situation == DialogueContext.Situation.BORED_CHAT
-                    || situation == DialogueContext.Situation.INSPECT_CHEST
                     || situation == DialogueContext.Situation.CHEST_TOOK_FOOD
                     || situation == DialogueContext.Situation.HOUSE_PROGRESS
-                    || situation == DialogueContext.Situation.CURIOUS_INSPECT
-                    || situation == DialogueContext.Situation.OPEN_DOOR_FUN
                     || situation == DialogueContext.Situation.BED_BROKEN
                     || situation == DialogueContext.Situation.SPECIAL_GIFT
-                    || situation == DialogueContext.Situation.TOTEM_SAVED;
+                    || situation == DialogueContext.Situation.TOTEM_SAVED
+                    || situation == DialogueContext.Situation.PORTAL_WELCOME_BACK
+                    || situation == DialogueContext.Situation.LONG_ABSENCE_GREETING;
             if (chatEcho) {
                 owner.displayClientMessage(Component.literal("§b[Боря]§r " + line), false);
             }
