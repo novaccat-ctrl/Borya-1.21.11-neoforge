@@ -46,6 +46,12 @@ public record DialogueContext(
         OPEN_DOOR_FUN,
         BED_BROKEN,
         SPECIAL_GIFT,
-        TOTEM_SAVED
+        TOTEM_SAVED,
+        LIGHTNING_FRIGHT,
+        PORTAL_GOODBYE,
+        PORTAL_WELCOME_BACK,
+        OWNER_DROPPED_ITEM,
+        LONG_ABSENCE_GREETING,
+        BURROW_HIDE
     }
 }

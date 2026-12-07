@@ -65,6 +65,10 @@ public class BoryaEntity extends PathfinderMob {
             SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_CURIOUS_CROUCH =
             SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_SITTING_POSE =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_HAPPY_JUMP =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_MOOD =
             SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> DATA_HEAD_TILT =
@@ -119,6 +123,8 @@ public class BoryaEntity extends PathfinderMob {
         builder.define(DATA_UNCONSCIOUS, false);
         builder.define(DATA_SLEEPING_ON_BED, false);
         builder.define(DATA_CURIOUS_CROUCH, false);
+        builder.define(DATA_SITTING_POSE, false);
+        builder.define(DATA_HAPPY_JUMP, false);
         builder.define(DATA_MOOD, 0);
         builder.define(DATA_HEAD_TILT, 0.0F);
         builder.define(DATA_EYE_LOOK_X, 0.0F);
@@ -185,10 +191,7 @@ public class BoryaEntity extends PathfinderMob {
                 } else {
                     this.equipBestGearFromInventory();
                 }
-                this.setMoodCode(1);
-                if (this.level() instanceof ServerLevel sl) {
-                    spawnMoodParticles(sl, ParticleTypes.HEART, 5);
-                }
+                this.triggerHappyJump();
                 this.memory.addEpisode(this.level().getGameTime(), "social",
                         "Получил подарок: " + gift.getHoverName().getString(), this.blockPosition(), 3);
                 String specialKind = classifySpecialGift(gift);
@@ -542,6 +545,32 @@ public class BoryaEntity extends PathfinderMob {
 
     public void setSleepingOnBed(boolean sleeping) {
         this.entityData.set(DATA_SLEEPING_ON_BED, sleeping);
+    }
+
+    public boolean isSittingPose() {
+        return this.entityData.get(DATA_SITTING_POSE);
+    }
+
+    public void setSittingPose(boolean sitting) {
+        this.entityData.set(DATA_SITTING_POSE, sitting);
+    }
+
+    public boolean isHappyJumping() {
+        return this.entityData.get(DATA_HAPPY_JUMP);
+    }
+
+    public void setHappyJumping(boolean happy) {
+        this.entityData.set(DATA_HAPPY_JUMP, happy);
+    }
+
+    public void triggerHappyJump() {
+        this.setMoodCode(1);
+        this.setSittingPose(false);
+        this.setHappyJumping(true);
+        this.brain.startHappyJump();
+        if (this.level() instanceof ServerLevel sl) {
+            spawnMoodParticles(sl, ParticleTypes.HEART, 6);
+        }
     }
 
     public boolean isCuriousCrouching() {

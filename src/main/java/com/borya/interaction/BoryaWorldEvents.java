@@ -20,6 +20,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
@@ -47,7 +48,11 @@ public final class BoryaWorldEvents {
 
         playerLevel.getEntitiesOfClass(BoryaEntity.class, player.getBoundingBox().inflate(64.0D),
                         b -> player.getUUID().equals(b.getOwnerUuid()))
-                .forEach(b -> b.getRelationships().onReturnedAfterLongAbsence());
+                .forEach(b -> {
+                    b.getRelationships().onReturnedAfterLongAbsence();
+                    b.triggerHappyJump();
+                    b.say(DialogueContext.Situation.LONG_ABSENCE_GREETING, "");
+                });
 
         if (!BoryaConfig.AUTO_SPAWN_ON_FIRST_JOIN.get()) {
             return;
@@ -84,6 +89,20 @@ public final class BoryaWorldEvents {
         if (playerLevel.addFreshEntity(borya)) {
             overworld.setData(ModAttachments.BORYA_WORLD_SPAWNED, true);
             borya.say(DialogueContext.Situation.FIRST_MEETING, "");
+        }
+    }
+
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (event.getTo() == Level.OVERWORLD && player.level() instanceof ServerLevel level) {
+            level.getEntitiesOfClass(BoryaEntity.class, player.getBoundingBox().inflate(64.0D),
+                            b -> b.isAlive() && player.getUUID().equals(b.getOwnerUuid()))
+                    .forEach(b -> {
+                        b.triggerHappyJump();
+                        b.say(DialogueContext.Situation.PORTAL_WELCOME_BACK, "");
+                    });
         }
     }
 

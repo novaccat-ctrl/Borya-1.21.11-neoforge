@@ -28,10 +28,26 @@ public class BoryaRenderer extends HumanoidMobRenderer<BoryaEntity, BoryaRenderS
         super.extractRenderState(entity, state, partialTick);
         state.moodCode = entity.getMoodCode();
         state.sleepingOnBed = entity.isSleepingOnBed() || entity.isUnconscious();
-        state.blinking = !state.sleepingOnBed && (entity.tickCount % 95) < 4;
-        float glance = (float) Math.sin(entity.tickCount * 0.04F);
-        state.eyeOffsetX = Math.max(-0.55F, Math.min(0.55F, glance * 0.45F));
-        state.eyeOffsetY = entity.getMoodCode() == 2 ? -0.25F : 0.0F;
+        state.curiousInspect = entity.isCuriousCrouching();
+        state.sittingPose = entity.isSittingPose();
+        state.happyJump = entity.isHappyJumping();
+        state.isCrouching = entity.isCuriousCrouching() || entity.isCrouching();
+        state.headTilt = entity.getHeadTilt();
+        state.eyeLookX = entity.getEyeLookX();
+        state.eyeLookY = entity.getEyeLookY();
+
+        if (state.sleepingOnBed) {
+            state.blinkProgress = 1.0F;
+        } else {
+            int cycle = entity.tickCount % 88;
+            if (cycle == 0 || cycle == 5) {
+                state.blinkProgress = 0.45F;
+            } else if (cycle >= 1 && cycle <= 4) {
+                state.blinkProgress = 1.0F;
+            } else {
+                state.blinkProgress = 0.0F;
+            }
+        }
     }
 
     @Override

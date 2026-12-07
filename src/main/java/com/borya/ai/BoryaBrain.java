@@ -75,6 +75,13 @@ public final class BoryaBrain {
     private int curiousTicks;
     private int curiousCooldown;
     private int chestPeekTicks;
+    private int happyJumpTicks;
+    private int burrowTicks;
+    private int burrowCooldown;
+    private int lightningCooldown;
+    private int portalNotifyCooldown;
+    private int idleStillTicks;
+    private @Nullable BlockPos burrowCapPos;
     private @Nullable BlockPos openedChestPos;
     private @Nullable BlockPos lastOpenedDoorPos;
     private @Nullable BlockPos exploreTarget;
@@ -104,6 +111,22 @@ public final class BoryaBrain {
 
         if (this.borya.tickCount % 5 == 0) {
             updateEyeTracking(snap);
+        }
+
+        if (this.happyJumpTicks > 0) {
+            this.happyJumpTicks--;
+            this.borya.setMoodCode(1);
+            this.borya.setHappyJumping(true);
+            if (this.borya.onGround() && this.happyJumpTicks % 10 == 0) {
+                this.borya.getJumpControl().jump();
+            }
+            if (this.happyJumpTicks == 0) {
+                this.borya.setHappyJumping(false);
+            }
+        }
+
+        if (handlePanicBurrow(level, snap)) {
+            return;
         }
 
         if (this.borya.tickCount % 8 == 0 && !this.borya.isSleepingOnBed()) {
@@ -166,6 +189,8 @@ public final class BoryaBrain {
         }
 
         this.ticksOnCurrentGoal++;
+
+        updateSittingPose(snap);
 
         if (handleCuriousInspection(snap)) {
             return;
@@ -354,6 +379,20 @@ public final class BoryaBrain {
             this.staringTicks = 0;
         }
 
+        if (this.lightningCooldown > 0) this.lightningCooldown -= 20;
+        if (this.portalNotifyCooldown > 0) this.portalNotifyCooldown -= 20;
+
+        if (snap.lightningNearby() && this.lightningCooldown <= 0) {
+            this.lightningCooldown = 200;
+            this.borya.setMoodCode(2);
+            this.borya.getJumpControl().jump();
+            sayTracked(level, DialogueContext.Situation.LIGHTNING_FRIGHT, "");
+        } else if (snap.netherPortalNearby() && snap.ownerPresent() && snap.distanceToOwner() <= 8.0D
+                && this.portalNotifyCooldown <= 0) {
+            this.portalNotifyCooldown = 400;
+            sayTracked(level, DialogueContext.Situation.PORTAL_GOODBYE, "");
+        }
+
         if (this.ambientReactionCooldown <= 0) {
             if (this.borya.isInWater()) {
                 this.ambientReactionCooldown = 200;
@@ -418,18 +457,26 @@ public final class BoryaBrain {
     }
 
     private void pickupVeryCloseDrops(ServerLevel level) {
-        AABB box = this.borya.getBoundingBox().inflate(2.2D);
+        AABB box = this.borya.getBoundingBox().inflate(2.4D);
         List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, box,
                 e -> e.isAlive() && !e.getItem().isEmpty() && !e.hasPickUpDelay());
+        boolean pickedFresh = false;
         for (ItemEntity drop : drops) {
+            boolean freshDrop = drop.getAge() < 60;
             ItemStack copy = drop.getItem().copy();
             ItemStack rem = this.borya.getBoryaInventory().addItem(copy);
             if (rem.isEmpty()) {
                 drop.discard();
                 this.borya.equipBestGearFromInventory();
+                if (freshDrop) pickedFresh = true;
             } else if (rem.getCount() < copy.getCount()) {
                 drop.setItem(rem);
+                if (freshDrop) pickedFresh = true;
             }
+        }
+        if (pickedFresh && this.ambientReactionCooldown <= 0) {
+            this.ambientReactionCooldown = 140;
+            sayTracked(level, DialogueContext.Situation.OWNER_DROPPED_ITEM, "");
         }
     }
 
@@ -1085,6 +1132,15 @@ public final class BoryaBrain {
     }
 
     private BlockPos computeSafeRetreatPos(WorldSnapshot snap) {
+        // Если владелец рядом и угроза не взрывная — прячемся за спиной игрока
+        Player owner = this.borya.getOwner();
+        if (owner != null && owner.isAlive() && !snap.dangerExplosiveOrBeeNearby()
+                && snap.distanceToOwner() < 12.0D) {
+            Vec3 look = owner.getLookAngle();
+            int bx = (int) Math.round(owner.getX() - look.x * 2.2D);
+            int bz = (int) Math.round(owner.getZ() - look.z * 2.2D);
+            return new BlockPos(bx, owner.getBlockY(), bz);
+        }
         BlockPos origin = snap.boryaPos();
         BlockPos hostile = snap.nearestHostilePos();
         if (hostile == null) {
@@ -1096,6 +1152,72 @@ public final class BoryaBrain {
             dx = 1;
         }
         return origin.offset(dx * 8, 0, dz * 8);
+    }
+
+    private void updateSittingPose(WorldSnapshot snap) {
+        if (this.borya.isSleepingOnBed() || this.borya.isCuriousCrouching() || this.happyJumpTicks > 0 || this.burrowTicks > 0) {
+            this.idleStillTicks = 0;
+            this.borya.setSittingPose(false);
+            return;
+        }
+        boolean stationary = this.borya.getNavigation().isDone() && this.borya.getDeltaMovement().horizontalDistanceSqr() < 0.002D;
+        if (this.currentState == BoryaState.WAITING) {
+            this.borya.setSittingPose(true);
+        } else if (this.currentState == BoryaState.IDLE && stationary) {
+            this.idleStillTicks++;
+            this.borya.setSittingPose(this.idleStillTicks > 40);
+        } else {
+            this.idleStillTicks = 0;
+            this.borya.setSittingPose(false);
+        }
+    }
+
+    private boolean handlePanicBurrow(ServerLevel level, WorldSnapshot snap) {
+        if (this.burrowCooldown > 0) this.burrowCooldown--;
+        if (this.burrowTicks > 0) {
+            this.burrowTicks--;
+            this.navigation.reset();
+            this.borya.setMoodCode(2);
+            this.borya.setCuriousCrouching(true);
+            if ((!snap.creeperOrSpiderNearby() && snap.hostileCount() == 0) || this.burrowTicks == 0) {
+                if (this.burrowCapPos != null && !level.getBlockState(this.burrowCapPos).isAir()) {
+                    level.destroyBlock(this.burrowCapPos, true, this.borya);
+                }
+                this.burrowCapPos = null;
+                this.burrowTicks = 0;
+                this.borya.setCuriousCrouching(false);
+                this.borya.getJumpControl().jump();
+            }
+            return true;
+        }
+
+        if (snap.creeperOrSpiderNearby() && this.currentState == BoryaState.FLEEING
+                && this.burrowCooldown <= 0 && this.borya.onGround()) {
+            BlockPos pos = this.borya.blockPosition();
+            BlockPos under = pos.below();
+            BlockState underState = level.getBlockState(under);
+            if ((underState.is(BlockTags.DIRT) || underState.is(BlockTags.SAND))
+                    && level.getBlockState(under.below()).blocksMotion()
+                    && level.getBlockState(pos.above()).isAir()) {
+                level.destroyBlock(under, false, this.borya);
+                this.borya.snapTo(under.getX() + 0.5D, under.getY(), under.getZ() + 0.5D,
+                        this.borya.getYRot(), this.borya.getXRot());
+                BlockPos capPos = under.above(2);
+                level.setBlock(capPos, underState, 3);
+                this.burrowCapPos = capPos;
+                this.burrowTicks = 120;
+                this.burrowCooldown = 400;
+                this.borya.setMoodCode(2);
+                this.borya.setCuriousCrouching(true);
+                sayTracked(level, DialogueContext.Situation.BURROW_HIDE, "");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void startHappyJump() {
+        this.happyJumpTicks = 30;
     }
 
     private static boolean shouldKeepItem(ItemStack stack) {

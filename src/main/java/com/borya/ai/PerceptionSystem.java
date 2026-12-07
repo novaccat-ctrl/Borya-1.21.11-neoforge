@@ -88,9 +88,16 @@ public final class PerceptionSystem {
                 .orElse(null);
 
         boolean dangerBeeOrTnt = false;
+        boolean lightningNearby = false;
+        boolean creeperOrSpiderNearby = false;
         String wildlifeKind = null;
         for (Entity e : level.getEntities(borya, entityBox)) {
             EntityType<?> type = e.getType();
+            if (type == EntityType.LIGHTNING_BOLT) {
+                lightningNearby = true;
+            } else if (type == EntityType.CREEPER || type == EntityType.SPIDER || type == EntityType.CAVE_SPIDER) {
+                creeperOrSpiderNearby = true;
+            }
             if (type == EntityType.TNT) {
                 dangerBeeOrTnt = true;
                 nearestHostile = e.blockPosition();
@@ -138,6 +145,7 @@ public final class PerceptionSystem {
         double bestFlowerSq = Double.MAX_VALUE;
 
         boolean hasDoor = false;
+        boolean netherPortalNearby = false;
         boolean hasFurnace = false;
         boolean hasTorch = false;
         int wallBlocks = 0;
@@ -178,6 +186,7 @@ public final class PerceptionSystem {
                         nearestFlower = cursor.immutable();
                     }
 
+                    if (state.is(Blocks.NETHER_PORTAL) && dSq <= 64.0D) netherPortalNearby = true;
                     if (dSq <= 49.0D) {
                         if (state.is(BlockTags.DOORS)) hasDoor = true;
                         if (state.is(Blocks.FURNACE) || state.is(Blocks.BLAST_FURNACE)) hasFurnace = true;
@@ -245,6 +254,9 @@ public final class PerceptionSystem {
                 borya.getHealth() / Math.max(1.0D, borya.getMaxHealth()),
                 monsters.size(),
                 dangerBeeOrTnt,
+                lightningNearby,
+                netherPortalNearby,
+                creeperOrSpiderNearby,
                 nearestHostile,
                 nearestBed,
                 nearestChest,

@@ -20,6 +20,9 @@ public record WorldSnapshot(
         double healthRatio,
         int hostileCount,
         boolean dangerExplosiveOrBeeNearby,
+        boolean lightningNearby,
+        boolean netherPortalNearby,
+        boolean creeperOrSpiderNearby,
         @Nullable BlockPos nearestHostilePos,
         @Nullable BlockPos nearestBedPos,
         @Nullable BlockPos nearestChestPos,
@@ -46,7 +49,7 @@ public record WorldSnapshot(
         return new WorldSnapshot(
                 0L, false, false, false, "minecraft:plains", "minecraft:overworld",
                 pos, false, null, Double.MAX_VALUE, false, false, false, 1.0D,
-                0, false, null, null, null, null, null, null, null, null, null, null, null,
+                0, false, false, false, false, null, null, null, null, null, null, null, null, null, null, null,
                 false, 0, false, false, false, false, false, false, false, 0.0D
         );
     }
@@ -57,7 +60,8 @@ public record WorldSnapshot(
                 this.biomeId, this.dimensionId, this.boryaPos,
                 this.ownerPresent, this.ownerPos, this.distanceToOwner,
                 this.ownerLookingAtBorya, this.ownerEatingNearby, this.ownerCrouching, hpRatio,
-                count, this.dangerExplosiveOrBeeNearby, hostilePos,
+                count, this.dangerExplosiveOrBeeNearby, this.lightningNearby,
+                this.netherPortalNearby, this.creeperOrSpiderNearby, hostilePos,
                 this.nearestBedPos, this.nearestChestPos, this.nearestCraftingTablePos,
                 this.nearestMatureCropPos, this.nearestOrePos, this.nearestLogPos, this.nearestFlowerPos,
                 this.nearestItemDropPos, this.nearestBreedableAnimalPos, this.nearbyWildlifeKind,
@@ -73,7 +77,8 @@ public record WorldSnapshot(
                 this.biomeId, this.dimensionId, this.boryaPos,
                 this.ownerPresent, this.ownerPos, this.distanceToOwner,
                 this.ownerLookingAtBorya, this.ownerEatingNearby, this.ownerCrouching, this.healthRatio,
-                this.hostileCount, this.dangerExplosiveOrBeeNearby, this.nearestHostilePos,
+                this.hostileCount, this.dangerExplosiveOrBeeNearby, this.lightningNearby,
+                this.netherPortalNearby, this.creeperOrSpiderNearby, this.nearestHostilePos,
                 this.nearestBedPos, this.nearestChestPos, this.nearestCraftingTablePos,
                 this.nearestMatureCropPos, orePos, this.nearestLogPos, this.nearestFlowerPos,
                 this.nearestItemDropPos, this.nearestBreedableAnimalPos, this.nearbyWildlifeKind,

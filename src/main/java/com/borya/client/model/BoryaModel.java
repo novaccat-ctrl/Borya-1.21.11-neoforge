@@ -24,9 +24,12 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
     private final ModelPart earRight;
     private final ModelPart leftPupil;
     private final ModelPart rightPupil;
-    private final ModelPart leftEyelid;
-    private final ModelPart rightEyelid;
+    private final ModelPart leftTopLid;
+    private final ModelPart rightTopLid;
+    private final ModelPart leftBotLid;
+    private final ModelPart rightBotLid;
     private final ModelPart tail;
+    private final ModelPart tailTip;
 
     public BoryaModel(ModelPart root) {
         super(root);
@@ -36,9 +39,12 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
         this.earRight = head.getChild("ear_right");
         this.leftPupil = head.getChild("left_pupil");
         this.rightPupil = head.getChild("right_pupil");
-        this.leftEyelid = head.getChild("left_eyelid");
-        this.rightEyelid = head.getChild("right_eyelid");
+        this.leftTopLid = head.getChild("left_top_lid");
+        this.rightTopLid = head.getChild("right_top_lid");
+        this.leftBotLid = head.getChild("left_bot_lid");
+        this.rightBotLid = head.getChild("right_bot_lid");
         this.tail = body.getChild("tail");
+        this.tailTip = this.tail.getChild("tail_tip");
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -49,57 +55,69 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
 
         head.addOrReplaceChild(
                 "ear_left",
-                CubeListBuilder.create().texOffs(20, 32).addBox(-1.5F, -3.0F, -1.0F, 3.0F, 3.0F, 2.0F),
+                CubeListBuilder.create().texOffs(0, 32).addBox(-1.5F, -3.0F, -1.0F, 3.0F, 3.0F, 2.0F),
                 PartPose.offset(2.4F, -8.0F, 0.0F)
         );
         head.addOrReplaceChild(
                 "ear_right",
-                CubeListBuilder.create().texOffs(30, 32).addBox(-1.5F, -3.0F, -1.0F, 3.0F, 3.0F, 2.0F),
+                CubeListBuilder.create().texOffs(12, 32).addBox(-1.5F, -3.0F, -1.0F, 3.0F, 3.0F, 2.0F),
                 PartPose.offset(-2.4F, -8.0F, 0.0F)
         );
 
+        // Огромные выразительные кошачьи глаза (3.3 x 3.4)
         head.addOrReplaceChild(
                 "left_eye_bg",
-                CubeListBuilder.create().texOffs(0, 46).addBox(0.8F, -5.2F, -4.08F, 2.8F, 2.8F, 0.2F),
+                CubeListBuilder.create().texOffs(0, 42).addBox(0.45F, -5.3F, -4.08F, 3.3F, 3.4F, 0.2F),
                 PartPose.ZERO
         );
         head.addOrReplaceChild(
                 "right_eye_bg",
-                CubeListBuilder.create().texOffs(0, 46).addBox(-3.6F, -5.2F, -4.08F, 2.8F, 2.8F, 0.2F),
+                CubeListBuilder.create().texOffs(0, 42).addBox(-3.75F, -5.3F, -4.08F, 3.3F, 3.4F, 0.2F),
                 PartPose.ZERO
         );
 
         head.addOrReplaceChild(
                 "left_pupil",
-                CubeListBuilder.create().texOffs(10, 46).addBox(-0.6F, -1.0F, 0.0F, 1.2F, 2.0F, 0.2F),
-                PartPose.offset(2.2F, -3.8F, -4.22F)
+                CubeListBuilder.create().texOffs(10, 42).addBox(-0.65F, -1.05F, 0.0F, 1.3F, 2.1F, 0.2F),
+                PartPose.offset(2.1F, -3.6F, -4.18F)
         );
         head.addOrReplaceChild(
                 "right_pupil",
-                CubeListBuilder.create().texOffs(10, 46).addBox(-0.6F, -1.0F, 0.0F, 1.2F, 2.0F, 0.2F),
-                PartPose.offset(-2.2F, -3.8F, -4.22F)
+                CubeListBuilder.create().texOffs(10, 42).addBox(-0.65F, -1.05F, 0.0F, 1.3F, 2.1F, 0.2F),
+                PartPose.offset(-2.1F, -3.6F, -4.18F)
         );
 
         head.addOrReplaceChild(
-                "left_eyelid",
-                CubeListBuilder.create().texOffs(0, 52).addBox(0.8F, 0.0F, 0.0F, 2.8F, 1.8F, 0.2F),
-                PartPose.offset(0.0F, -5.2F, -4.28F)
+                "left_top_lid",
+                CubeListBuilder.create().texOffs(0, 48).addBox(-1.65F, 0.0F, 0.0F, 3.3F, 3.4F, 0.2F),
+                PartPose.offset(2.1F, -5.3F, -4.24F)
         );
         head.addOrReplaceChild(
-                "right_eyelid",
-                CubeListBuilder.create().texOffs(0, 52).addBox(-3.6F, 0.0F, 0.0F, 2.8F, 1.8F, 0.2F),
-                PartPose.offset(0.0F, -5.2F, -4.28F)
+                "right_top_lid",
+                CubeListBuilder.create().texOffs(0, 48).addBox(-1.65F, 0.0F, 0.0F, 3.3F, 3.4F, 0.2F),
+                PartPose.offset(-2.1F, -5.3F, -4.24F)
         );
 
-        body.addOrReplaceChild(
-                "backpack",
-                CubeListBuilder.create().texOffs(0, 32).addBox(-3.0F, 2.0F, 2.0F, 6.0F, 7.0F, 3.0F),
-                PartPose.ZERO
+        head.addOrReplaceChild(
+                "left_bot_lid",
+                CubeListBuilder.create().texOffs(10, 48).addBox(-1.65F, -1.7F, 0.0F, 3.3F, 1.7F, 0.2F),
+                PartPose.offset(2.1F, -1.9F, -4.24F)
         );
-        body.addOrReplaceChild(
+        head.addOrReplaceChild(
+                "right_bot_lid",
+                CubeListBuilder.create().texOffs(10, 48).addBox(-1.65F, -1.7F, 0.0F, 3.3F, 1.7F, 0.2F),
+                PartPose.offset(-2.1F, -1.9F, -4.24F)
+        );
+
+        PartDefinition tailDef = body.addOrReplaceChild(
                 "tail",
-                CubeListBuilder.create().texOffs(20, 40).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 6.0F),
+                CubeListBuilder.create().texOffs(24, 32).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 4.0F),
                 PartPose.offset(0.0F, 10.5F, 2.0F)
+        );
+        tailDef.addOrReplaceChild(
+                "tail_tip",
+                CubeListBuilder.create().texOffs(38, 32).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 4.0F),
+                PartPose.offset(0.0F, 0.0F, 3.8F)
         );
 
         return LayerDefinition.create(mesh, 64, 64);
@@ -109,31 +127,111 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
     public void setupAnim(BoryaRenderState state) {
         super.setupAnim(state);
 
-        float sway = (float) Math.sin(state.ageInTicks * 0.14F);
-        this.tail.yRot = sway * (state.moodCode == 1 ? 0.50F : 0.22F);
-        this.tail.xRot = state.moodCode == 2 ? -0.40F : 0.42F;
-
-        float earTilt = state.moodCode == 2 ? 0.35F : (state.moodCode == 1 ? -0.10F + sway * 0.06F : 0.05F);
-        this.earLeft.zRot = earTilt;
-        this.earRight.zRot = -earTilt;
-
-        this.leftPupil.x = 2.2F + state.eyeOffsetX;
-        this.rightPupil.x = -2.2F + state.eyeOffsetX;
-        this.leftPupil.y = -3.8F + state.eyeOffsetY;
-        this.rightPupil.y = -3.8F + state.eyeOffsetY;
-
-        boolean closed = state.sleepingOnBed || state.blinking;
-        boolean grumpy = state.moodCode == 3 || state.moodCode == 4;
-        this.leftEyelid.visible = closed || grumpy;
-        this.rightEyelid.visible = closed || grumpy;
-        this.leftPupil.visible = !closed;
-        this.rightPupil.visible = !closed;
-        if (closed) {
-            this.leftEyelid.yScale = 1.65F;
-            this.rightEyelid.yScale = 1.65F;
-        } else if (grumpy) {
-            this.leftEyelid.yScale = 0.72F;
-            this.rightEyelid.yScale = 0.72F;
+        // Поза сидения на земле (когда ждёт или отдыхает)
+        if (state.sittingPose && !state.sleepingOnBed) {
+            this.head.y = 6.0F;
+            this.body.y = 6.0F;
+            this.rightArm.y = 8.0F;
+            this.leftArm.y = 8.0F;
+            this.rightArm.xRot = -0.35F;
+            this.leftArm.xRot = -0.35F;
+            this.rightLeg.y = 18.0F;
+            this.leftLeg.y = 18.0F;
+            this.rightLeg.xRot = -1.28F;
+            this.leftLeg.xRot = -1.28F;
+            this.rightLeg.yRot = 0.24F;
+            this.leftLeg.yRot = -0.24F;
         }
+
+        // Радостное подпрыгивание и взмах лапками
+        if (state.happyJump && !state.sleepingOnBed) {
+            float wave = (float) Math.sin(state.ageInTicks * 0.55F);
+            this.rightArm.xRot = -2.2F + wave * 0.35F;
+            this.leftArm.xRot = -2.2F - wave * 0.35F;
+            this.rightArm.zRot = 0.28F;
+            this.leftArm.zRot = -0.28F;
+        } else if (state.curiousInspect && !state.sleepingOnBed) {
+            this.head.zRot += state.headTilt;
+            this.rightArm.xRot = -0.68F + (float) Math.sin(state.ageInTicks * 0.18F) * 0.10F;
+            this.rightArm.zRot = -0.15F;
+        } else {
+            this.head.zRot += state.headTilt * 0.4F;
+        }
+
+        // Гибкий хвост
+        float wave1 = (float) Math.sin(state.ageInTicks * 0.15F);
+        float wave2 = (float) Math.sin(state.ageInTicks * 0.15F - 0.9F);
+        float amp = (state.moodCode == 1 || state.happyJump) ? 0.52F : (state.curiousInspect ? 0.32F : 0.20F);
+        this.tail.yRot = wave1 * amp;
+        this.tailTip.yRot = wave2 * amp * 1.2F;
+        this.tail.xRot = state.moodCode == 2 ? -0.38F : (state.sittingPose ? 0.15F : 0.40F);
+        this.tailTip.xRot = state.moodCode == 2 ? -0.25F : 0.22F;
+
+        // Ушки
+        float earRoll = switch (state.moodCode) {
+            case 2 -> 0.55F;
+            case 3 -> 0.32F;
+            case 1 -> -0.12F + wave1 * 0.08F;
+            case 5 -> -0.08F;
+            default -> 0.05F;
+        };
+        this.earLeft.zRot = earRoll;
+        this.earRight.zRot = -earRoll;
+
+        // Зрачки
+        float jitterX = state.moodCode == 2 ? (float) Math.sin(state.ageInTicks * 1.3F) * 0.18F : 0.0F;
+        this.leftPupil.x = 2.1F + state.eyeLookX * 0.78F + jitterX;
+        this.rightPupil.x = -2.1F + state.eyeLookX * 0.78F + jitterX;
+        this.leftPupil.y = -3.6F + state.eyeLookY * 0.52F;
+        this.rightPupil.y = -3.6F + state.eyeLookY * 0.52F;
+
+        float pupilScaleX = state.moodCode == 2 ? 0.58F : (state.moodCode == 5 || state.moodCode == 1 ? 1.20F : 1.0F);
+        float pupilScaleY = state.moodCode == 2 ? 0.62F : (state.moodCode == 5 ? 1.14F : 1.0F);
+        this.leftPupil.xScale = pupilScaleX;
+        this.rightPupil.xScale = pupilScaleX;
+        this.leftPupil.yScale = pupilScaleY;
+        this.rightPupil.yScale = pupilScaleY;
+
+        // Верхние и нижние веки
+        float topRatio = state.sleepingOnBed ? 1.0F : state.blinkProgress;
+        float botRatio = 0.0F;
+        float browAngle = 0.0F;
+
+        if (!state.sleepingOnBed) {
+            switch (state.moodCode) {
+                case 1 -> botRatio = Math.max(botRatio, 0.55F);
+                case 2 -> {
+                    topRatio = 0.0F;
+                    botRatio = 0.0F;
+                }
+                case 3 -> {
+                    topRatio = Math.max(topRatio, 0.38F);
+                    browAngle = 0.20F;
+                }
+                case 4 -> topRatio = Math.max(topRatio, 0.54F);
+                case 5 -> {
+                    topRatio = Math.max(topRatio, 0.04F);
+                    browAngle = -0.08F;
+                }
+                default -> {
+                }
+            }
+        }
+
+        this.leftTopLid.visible = topRatio > 0.02F;
+        this.rightTopLid.visible = topRatio > 0.02F;
+        this.leftTopLid.yScale = Math.min(1.02F, topRatio);
+        this.rightTopLid.yScale = Math.min(1.02F, topRatio);
+        this.leftTopLid.zRot = browAngle;
+        this.rightTopLid.zRot = -browAngle;
+
+        this.leftBotLid.visible = botRatio > 0.02F;
+        this.rightBotLid.visible = botRatio > 0.02F;
+        this.leftBotLid.yScale = Math.min(1.0F, botRatio);
+        this.rightBotLid.yScale = Math.min(1.0F, botRatio);
+
+        boolean eyesFullyClosed = state.sleepingOnBed || topRatio >= 0.92F;
+        this.leftPupil.visible = !eyesFullyClosed;
+        this.rightPupil.visible = !eyesFullyClosed;
     }
 }

@@ -34,6 +34,7 @@ public final class BoryaMod {
         modContainer.registerConfig(ModConfig.Type.COMMON, BoryaConfig.SPEC);
 
         NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onPlayerLoggedIn);
+        NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onPlayerChangedDimension);
         NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onServerStopping);
         NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onPlayerSleepCheck);
         NeoForge.EVENT_BUS.addListener(BoryaWorldEvents::onBlockBreak);

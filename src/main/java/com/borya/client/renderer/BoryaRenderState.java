@@ -4,8 +4,12 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 
 public class BoryaRenderState extends HumanoidRenderState {
     public int moodCode;
-    public boolean blinking;
+    public float blinkProgress;
     public boolean sleepingOnBed;
-    public float eyeOffsetX;
-    public float eyeOffsetY;
+    public boolean curiousInspect;
+    public boolean sittingPose;
+    public boolean happyJump;
+    public float headTilt;
+    public float eyeLookX;
+    public float eyeLookY;
 }
