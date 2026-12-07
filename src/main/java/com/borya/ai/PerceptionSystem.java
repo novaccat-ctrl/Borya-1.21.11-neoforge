@@ -68,6 +68,8 @@ public final class PerceptionSystem {
         boolean ownerLookingAtBorya = false;
         boolean ownerEatingNearby = false;
         boolean ownerCrouching = false;
+        boolean ownerSleeping = ownerPresent && owner.isSleeping();
+        boolean ownerHungry = ownerPresent && owner.getFoodData().getFoodLevel() <= 14 && distToOwner <= 10.0D;
         if (ownerPresent && distToOwner <= 6.5D) {
             Vec3 toBorya = borya.getEyePosition().subtract(owner.getEyePosition()).normalize();
             ownerLookingAtBorya = owner.getLookAngle().normalize().dot(toBorya) > 0.96D;
@@ -119,6 +121,16 @@ public final class PerceptionSystem {
                 .stream()
                 .min(Comparator.comparingDouble(i -> i.distanceToSqr(borya)))
                 .map(ItemEntity::blockPosition)
+                .orElse(null);
+
+        BlockPos nearestFoodAnimal = level.getEntitiesOfClass(Animal.class, entityBox,
+                        a -> a.isAlive() && !a.isBaby() && (a.getType() == EntityType.COW
+                                || a.getType() == EntityType.PIG
+                                || a.getType() == EntityType.SHEEP
+                                || a.getType() == EntityType.CHICKEN))
+                .stream()
+                .min(Comparator.comparingDouble(a -> a.distanceToSqr(borya)))
+                .map(Animal::blockPosition)
                 .orElse(null);
 
         BlockPos nearestAnimal = level.getEntitiesOfClass(Animal.class, entityBox,
@@ -251,6 +263,8 @@ public final class PerceptionSystem {
                 ownerLookingAtBorya,
                 ownerEatingNearby,
                 ownerCrouching,
+                ownerSleeping,
+                ownerHungry,
                 borya.getHealth() / Math.max(1.0D, borya.getMaxHealth()),
                 monsters.size(),
                 dangerBeeOrTnt,
@@ -267,6 +281,7 @@ public final class PerceptionSystem {
                 nearestFlower,
                 nearestItem,
                 nearestAnimal,
+                nearestFoodAnimal,
                 wildlifeKind,
                 nearHome,
                 cozyScore,

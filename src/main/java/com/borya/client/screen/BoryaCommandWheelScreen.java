@@ -49,6 +49,7 @@ public final class BoryaCommandWheelScreen extends Screen {
             addWheelBtn(cx + 76, cy - 8, 130, "Приключение!", CommandType.ADVENTURE_TOGETHER, Items.IRON_SWORD.getDefaultInstance());
             addWheelBtn(cx + 68, cy + 34, 130, "Отдыхай / Спи", CommandType.REST, Items.CLOCK.getDefaultInstance());
             addWheelBtn(cx - 64, cy + 74, 128, "Это твоя кровать", CommandType.MARK_BED, Items.RED_BED.getDefaultInstance());
+            addWheelBtn(cx - 64, cy + 98, 128, "Рюкзак Бори", CommandType.OPEN_INVENTORY, Items.CHEST.getDefaultInstance());
             addWheelBtn(cx - 198, cy + 34, 130, "Ждать здесь", CommandType.WAIT, Items.STICK.getDefaultInstance());
             addWheelBtn(cx - 206, cy - 8, 130, "Иди домой", CommandType.RETURN_HOME, Items.OAK_DOOR.getDefaultInstance());
             addOpenHubBtn(cx - 198, cy - 50, 130, "Профиль / Навыки", Items.BOOK.getDefaultInstance());

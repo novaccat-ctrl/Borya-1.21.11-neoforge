@@ -27,7 +27,8 @@ public record BoryaCommandPayload(
         UNLOCK_SKILL,
         REQUEST_SYNC,
         DIAGNOSTIC_MARK,
-        WAKE_UP
+        WAKE_UP,
+        OPEN_INVENTORY
     }
 
     public static final Type<BoryaCommandPayload> TYPE =

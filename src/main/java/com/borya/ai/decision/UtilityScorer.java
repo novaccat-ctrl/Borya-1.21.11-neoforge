@@ -61,23 +61,29 @@ public final class UtilityScorer {
             }
         }
 
+        // Если игрок спит на кровати — Боря идёт спать в свою кровать немедленно
+        double fatigue = needs.get(NeedType.FATIGUE);
+        double nightSleepBoost = snap.isNight() ? 58.0D + learning.getPlayerNightHomeHabit() * 12.0D : 0.0D;
+        double ownerSleepBoost = snap.ownerSleeping() ? 90.0D : 0.0D;
+        double rainBias = snap.isRaining() ? 14.0D : 0.0D;
+
+        if ((hasKnownHome && !snap.nearHome()) && (snap.ownerSleeping() || fatigue > 55.0D || snap.isNight() || snap.isRaining())) {
+            scores.put(GoalType.RETURN_HOME_AND_REST, Math.max(ownerSleepBoost, nightSleepBoost + fatigue * 0.40D + rainBias));
+        } else if (snap.ownerSleeping() || fatigue > 62.0D || (snap.isNight() && (snap.nearHome() || snap.nearestBedPos() != null))) {
+            scores.put(GoalType.SLEEP_OR_REST, Math.max(ownerSleepBoost, nightSleepBoost + fatigue * 0.45D));
+        }
+
         double hunger = needs.get(NeedType.HUNGER);
         if (snap.hasFoodInInventory() && hunger < 58.0D) {
             scores.put(GoalType.EAT_FOOD, (65.0D - hunger) * 1.45D);
+        } else if (!snap.hasFoodInInventory() && hunger < 45.0D && snap.nearestFoodAnimalPos() != null) {
+            scores.put(GoalType.HUNT_FOOD, 68.0D + (45.0D - hunger) * 0.6D);
         }
 
-        // Ночью при наличии дома/кровати — сильное стремление пойти спать в свою кровать
-        double fatigue = needs.get(NeedType.FATIGUE);
-        double nightSleepBoost = snap.isNight() ? 58.0D + learning.getPlayerNightHomeHabit() * 12.0D : 0.0D;
-        double rainBias = snap.isRaining() ? 14.0D : 0.0D;
-
-        if (hasKnownHome && !snap.nearHome() && (fatigue > 55.0D || snap.isNight() || snap.isRaining())) {
-            scores.put(GoalType.RETURN_HOME_AND_REST, nightSleepBoost + fatigue * 0.40D + rainBias);
-        } else if (fatigue > 62.0D || (snap.isNight() && (snap.nearHome() || snap.nearestBedPos() != null))) {
-            scores.put(GoalType.SLEEP_OR_REST, nightSleepBoost + fatigue * 0.45D);
+        if (snap.ownerHungry() && snap.hasFoodInInventory()) {
+            scores.put(GoalType.SHARE_FOOD, 72.0D);
         }
 
-        // Следование за владельцем приоритетно ТОЛЬКО если владелец реально отошёл (> 4.5 блоков)
         if (explicitFollowMode && snap.ownerPresent()) {
             if (snap.distanceToOwner() > 4.5D) {
                 double socialDeficit = Math.max(0.0D, 80.0D - needs.get(NeedType.SOCIAL));
@@ -96,7 +102,7 @@ public final class UtilityScorer {
                 scores.put(GoalType.PICKUP_AND_STORE, 48.0D + (snap.inventoryAlmostFull() ? 18.0D : 0.0D));
             }
             if (snap.nearestChestPos() != null && (!snap.hasFoodInInventory() || !snap.hasPickaxe() || autonomy > 42.0D)) {
-                double chestUrgency = (!snap.hasFoodInInventory() && hunger < 48.0D) ? 58.0D : (34.0D + autonomy * 0.25D);
+                double chestUrgency = (!snap.hasFoodInInventory() && hunger < 48.0D) ? 62.0D : (34.0D + autonomy * 0.25D);
                 scores.put(GoalType.INSPECT_CHEST, chestUrgency);
             }
             if (farmingEnabled && snap.nearestMatureCropPos() != null) {
@@ -115,7 +121,7 @@ public final class UtilityScorer {
                 scores.put(GoalType.MINE_ORE, 38.0D + autonomy * 0.32D);
             }
             if (canCraftSomething && (snap.nearestCraftingTablePos() != null || snap.nearHome())) {
-                scores.put(GoalType.CRAFT_GEAR, 42.0D + autonomy * 0.28D);
+                scores.put(GoalType.CRAFT_GEAR, 46.0D + autonomy * 0.30D);
             }
             if (hunger > 35.0D && fatigue < 75.0D) {
                 double riskPenalty = snap.currentRegionRisk() * 25.0D;

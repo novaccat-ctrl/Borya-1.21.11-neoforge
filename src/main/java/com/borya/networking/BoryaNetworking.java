@@ -138,6 +138,7 @@ public final class BoryaNetworking {
                         + borya.getBoryaBrain().getDiagnostics().formatSummary()));
             }
             case WAKE_UP -> borya.wakeUp();
+            case OPEN_INVENTORY -> borya.openBackpackMenu(player);
             case REQUEST_SYNC -> {
             }
         }

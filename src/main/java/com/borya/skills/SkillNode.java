@@ -3,8 +3,8 @@ package com.borya.skills;
 public enum SkillNode {
     MINE_DARKNESS_SIGHT("mine_sight", SkillBranch.MINING, 1, "Смелость под землёй", "Не боится спускаться в шахты и ищет открытую руду."),
     MINE_EXTRA_DROP("mine_extra", SkillBranch.MINING, 2, "Аккуратная кирка", "Имеет шанс добыть дополнительный ресурс при добыче руды."),
-    CRAFT_BASIC_TOOLS("craft_tools", SkillBranch.CRAFTING, 1, "Мастерская", "Умеет крафтить базовые инструменты и факелы из своих ресурсов."),
-    CRAFT_ARMOR_REPAIR("craft_gear", SkillBranch.CRAFTING, 2, "Снаряжение", "Автоматически надевает лучшую броню и оружие из инвентаря."),
+    CRAFT_BASIC_TOOLS("craft_tools", SkillBranch.CRAFTING, 1, "Базовое ремесло", "Крафтит доски, палки, факелы, хлеб, верстак и деревянные инструменты."),
+    CRAFT_ARMOR_REPAIR("craft_gear", SkillBranch.CRAFTING, 2, "Мастер инструментов", "Крафтит каменные и железные кирки/топоры/мечи, щит и печку из своих ресурсов."),
     HUSBANDRY_FEEDING("husbandry_feed", SkillBranch.HUSBANDRY, 1, "Уход за скотом", "Кормит ближайших животных подходящим кормом из инвентаря."),
     HUSBANDRY_BREEDING("husbandry_breed", SkillBranch.HUSBANDRY, 2, "Разведение", "Приводит сытых животных в состояние размножения."),
     FARMING_HARVEST("farm_harvest", SkillBranch.FARMING, 1, "Сбор урожая", "Собирает созревшие культуры и подбирает выпавшие плоды."),

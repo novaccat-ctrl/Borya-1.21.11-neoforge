@@ -273,9 +273,11 @@ public final class BoryaWorldEvents {
                     .findFirst()
                     .ifPresent(borya -> {
                         if (!borya.getBoryaBrain().isReadyToSleep()) {
-                            borya.getBoryaBrain().requestGoal(GoalType.RETURN_HOME_AND_REST);
+                            String dim = level.dimension().identifier().toString();
+                            boolean hasBed = borya.getMemory().getBed(dim).isPresent();
+                            borya.getBoryaBrain().requestGoal(hasBed ? GoalType.SLEEP_OR_REST : GoalType.RETURN_HOME_AND_REST);
                             player.displayClientMessage(Component.literal(
-                                    "Боря бежит в свою кровать (" + borya.getBoryaBrain().getCurrentState().getRuTitle() + ")"
+                                    "Боря идёт спать в свою кровать!"
                             ), true);
                         }
                     });

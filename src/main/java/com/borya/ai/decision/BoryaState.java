@@ -8,6 +8,8 @@ public enum BoryaState {
     RESTING("Отдыхает"),
     SLEEPING("Спит на кровати"),
     EATING("Ест"),
+    HUNTING("Добывает еду"),
+    SHARING_FOOD("Делится едой"),
     FLEEING("Убегает от опасности"),
     COMBAT("Защищается"),
     FARMING("Занимается огородом"),

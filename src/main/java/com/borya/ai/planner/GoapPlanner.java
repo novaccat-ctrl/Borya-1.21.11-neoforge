@@ -26,6 +26,18 @@ public final class GoapPlanner {
                 }
             }
             case DEFEND_OWNER -> steps.add(new ActionStep(ActionType.ATTACK_NEAREST_HOSTILE, snap.nearestHostilePos(), "Защищаю владельца"));
+            case SHARE_FOOD -> {
+                if (!snap.ownerPresent() || !snap.hasFoodInInventory()) return null;
+                if (snap.distanceToOwner() > 3.5D && snap.ownerPos() != null) {
+                    steps.add(new ActionStep(ActionType.MOVE_TO, snap.ownerPos(), "Бегу угостить игрока"));
+                }
+                steps.add(new ActionStep(ActionType.GIVE_FOOD_TO_OWNER, snap.ownerPos(), "Делюсь едой"));
+            }
+            case HUNT_FOOD -> {
+                if (snap.nearestFoodAnimalPos() == null) return null;
+                steps.add(new ActionStep(ActionType.MOVE_TO, snap.nearestFoodAnimalPos(), "Охочусь за едой"));
+                steps.add(new ActionStep(ActionType.HUNT_FOOD_ANIMAL, snap.nearestFoodAnimalPos(), "Добываю еду"));
+            }
             case EAT_FOOD -> {
                 if (!snap.hasFoodInInventory()) {
                     return null;

@@ -85,7 +85,8 @@ public final class BoryaHubScreen extends Screen {
             addCommandButton(left + 184, top + 116, 162, "Сходи в шахту", CommandType.MINE_ORE);
             addCommandButton(left + 14, top + 142, 162, "Отправиться со мной", CommandType.ADVENTURE_TOGETHER);
             addCommandButton(left + 184, top + 142, 162, "Это твоя кровать", CommandType.MARK_BED);
-            addCommandButton(left + 14, top + 174, 332, "Привести в чувство (если упал без сил)", CommandType.WAKE_UP);
+            addCommandButton(left + 14, top + 168, 162, "Открыть рюкзак Бори", CommandType.OPEN_INVENTORY);
+            addCommandButton(left + 184, top + 168, 162, "Привести в чувство", CommandType.WAKE_UP);
         } else if (this.activeTab == Tab.SKILLS) {
             SkillBranch[] branches = SkillBranch.values();
             for (int i = 0; i < branches.length; i++) {

@@ -52,6 +52,8 @@ public record DialogueContext(
         PORTAL_WELCOME_BACK,
         OWNER_DROPPED_ITEM,
         LONG_ABSENCE_GREETING,
-        BURROW_HIDE
+        BURROW_HIDE,
+        SHARED_FOOD_WITH_OWNER,
+        HUNTED_FOR_FOOD
     }
 }

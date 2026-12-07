@@ -32,6 +32,9 @@ public final class BoryaNeeds {
         set(type, get(type) + delta);
     }
 
+    /**
+     * Обновление раз в секунду в темпе, близком к игроку (~полный игровой день без резкого голодания).
+     */
     public void updateSecond(
             boolean isActiveWork,
             boolean isNight,
@@ -41,22 +44,22 @@ public final class BoryaNeeds {
             boolean atHome,
             double healthRatio
     ) {
-        add(NeedType.HUNGER, isActiveWork ? -0.18D : -0.07D);
+        add(NeedType.HUNGER, isActiveWork ? -0.025D : -0.008D);
 
         if (isSleepingOrResting) {
-            add(NeedType.FATIGUE, -2.2D);
-            add(NeedType.REST, +2.4D);
+            add(NeedType.FATIGUE, -2.5D);
+            add(NeedType.REST, +2.6D);
         } else {
-            double fatigueRate = isActiveWork ? 0.25D : 0.08D;
+            double fatigueRate = isActiveWork ? 0.055D : 0.018D;
             if (isNight) {
-                fatigueRate += 0.14D;
+                fatigueRate += 0.030D;
             }
             add(NeedType.FATIGUE, fatigueRate);
-            add(NeedType.REST, -fatigueRate * 0.8D);
+            add(NeedType.REST, -fatigueRate * 0.85D);
         }
 
         if (nearHostiles || healthRatio < 0.45D) {
-            add(NeedType.SAFETY, -6.0D);
+            add(NeedType.SAFETY, -5.0D);
         } else if (atHome) {
             add(NeedType.SAFETY, +1.8D);
         } else {
@@ -66,17 +69,17 @@ public final class BoryaNeeds {
         if (nearOwner) {
             add(NeedType.SOCIAL, +0.8D);
         } else {
-            add(NeedType.SOCIAL, -0.25D);
+            add(NeedType.SOCIAL, -0.15D);
         }
 
-        if (!isSleepingOrResting && get(NeedType.HUNGER) > 40.0D && get(NeedType.FATIGUE) < 70.0D) {
-            add(NeedType.EXPLORATION, +0.30D);
-            add(NeedType.AUTONOMY, +0.35D);
+        if (!isSleepingOrResting && get(NeedType.HUNGER) > 35.0D && get(NeedType.FATIGUE) < 75.0D) {
+            add(NeedType.EXPLORATION, +0.25D);
+            add(NeedType.AUTONOMY, +0.30D);
         }
     }
 
     public void onAteFood(int nutrition) {
-        add(NeedType.HUNGER, Math.max(8.0D, nutrition * 5.5D));
+        add(NeedType.HUNGER, Math.max(10.0D, nutrition * 6.0D));
         add(NeedType.REST, +3.0D);
     }
 
@@ -93,7 +96,7 @@ public final class BoryaNeeds {
     }
 
     public boolean isExhausted() {
-        return get(NeedType.FATIGUE) >= 98.0D && get(NeedType.REST) <= 5.0D;
+        return get(NeedType.FATIGUE) >= 99.0D && get(NeedType.REST) <= 3.0D;
     }
 
     public double[] toArray() {

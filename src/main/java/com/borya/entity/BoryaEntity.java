@@ -22,12 +22,16 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -47,6 +51,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
@@ -160,6 +165,11 @@ public class BoryaEntity extends PathfinderMob {
         if (!this.ownerUuid.equals(player.getUUID())) {
             player.displayClientMessage(Component.translatable("message.borya.not_owner"), true);
             this.level().playSound(null, getX(), getY(), getZ(), SoundEvents.CAT_HISS, getSoundSource(), 0.6F, 1.0F);
+            return InteractionResult.CONSUME;
+        }
+
+        if (player.isCrouching() && player instanceof ServerPlayer serverPlayer) {
+            openBackpackMenu(serverPlayer);
             return InteractionResult.CONSUME;
         }
 
@@ -402,42 +412,69 @@ public class BoryaEntity extends PathfinderMob {
         };
     }
 
+    public void openBackpackMenu(ServerPlayer player) {
+        player.openMenu(new SimpleMenuProvider(
+                (id, playerInv, p) -> new ChestMenu(MenuType.GENERIC_9x2, id, playerInv, this.boryaInventory, 2),
+                Component.literal("Рюкзак Бори")
+        ));
+    }
+
     public void equipBestGearFromInventory() {
-        int weaponSlot = this.boryaInventory.findFirstSlot(s -> s.is(ItemTags.SWORDS) || s.is(ItemTags.AXES));
-        if (weaponSlot >= 0 && this.getMainHandItem().isEmpty()) {
-            ItemStack taken = this.boryaInventory.removeItem(weaponSlot, 1);
+        int bestSlot = findBestToolSlot(s -> s.is(ItemTags.SWORDS) || s.is(ItemTags.AXES), Blocks.COBWEB.defaultBlockState());
+        if (bestSlot >= 0 && this.getMainHandItem().isEmpty()) {
+            ItemStack taken = this.boryaInventory.removeItem(bestSlot, 1);
             this.setItemSlot(EquipmentSlot.MAINHAND, taken);
         }
     }
 
     public void equipPickaxeFromInventory() {
-        if (this.getMainHandItem().is(ItemTags.PICKAXES)) {
+        int bestSlot = findBestToolSlot(s -> s.is(ItemTags.PICKAXES), Blocks.IRON_ORE.defaultBlockState());
+        if (bestSlot < 0) return;
+        ItemStack best = this.boryaInventory.getItem(bestSlot);
+        ItemStack current = this.getMainHandItem();
+        if (current.is(ItemTags.PICKAXES) && current.getDestroySpeed(Blocks.IRON_ORE.defaultBlockState())
+                >= best.getDestroySpeed(Blocks.IRON_ORE.defaultBlockState())) {
             return;
         }
-        int pickSlot = this.boryaInventory.findFirstSlot(s -> s.is(ItemTags.PICKAXES));
-        if (pickSlot >= 0) {
-            ItemStack current = this.getMainHandItem().copy();
-            ItemStack pick = this.boryaInventory.removeItem(pickSlot, 1);
-            this.setItemSlot(EquipmentSlot.MAINHAND, pick);
-            if (!current.isEmpty()) {
-                this.boryaInventory.addItem(current);
-            }
+        ItemStack currentCopy = current.copy();
+        ItemStack pick = this.boryaInventory.removeItem(bestSlot, 1);
+        this.setItemSlot(EquipmentSlot.MAINHAND, pick);
+        if (!currentCopy.isEmpty()) {
+            this.boryaInventory.addItem(currentCopy);
         }
     }
 
     public void equipAxeFromInventory() {
-        if (this.getMainHandItem().is(ItemTags.AXES)) {
+        int bestSlot = findBestToolSlot(s -> s.is(ItemTags.AXES), Blocks.OAK_LOG.defaultBlockState());
+        if (bestSlot < 0) return;
+        ItemStack best = this.boryaInventory.getItem(bestSlot);
+        ItemStack current = this.getMainHandItem();
+        if (current.is(ItemTags.AXES) && current.getDestroySpeed(Blocks.OAK_LOG.defaultBlockState())
+                >= best.getDestroySpeed(Blocks.OAK_LOG.defaultBlockState())) {
             return;
         }
-        int axeSlot = this.boryaInventory.findFirstSlot(s -> s.is(ItemTags.AXES));
-        if (axeSlot >= 0) {
-            ItemStack current = this.getMainHandItem().copy();
-            ItemStack axe = this.boryaInventory.removeItem(axeSlot, 1);
-            this.setItemSlot(EquipmentSlot.MAINHAND, axe);
-            if (!current.isEmpty()) {
-                this.boryaInventory.addItem(current);
+        ItemStack currentCopy = current.copy();
+        ItemStack axe = this.boryaInventory.removeItem(bestSlot, 1);
+        this.setItemSlot(EquipmentSlot.MAINHAND, axe);
+        if (!currentCopy.isEmpty()) {
+            this.boryaInventory.addItem(currentCopy);
+        }
+    }
+
+    private int findBestToolSlot(java.util.function.Predicate<ItemStack> pred, net.minecraft.world.level.block.state.BlockState sample) {
+        int best = -1;
+        float bestSpeed = -1.0F;
+        for (int i = 0; i < this.boryaInventory.getContainerSize(); i++) {
+            ItemStack s = this.boryaInventory.getItem(i);
+            if (!s.isEmpty() && pred.test(s)) {
+                float sp = s.getDestroySpeed(sample);
+                if (sp > bestSpeed) {
+                    bestSpeed = sp;
+                    best = i;
+                }
             }
         }
+        return best;
     }
 
     public void markBedLocation(BlockPos pos) {

@@ -13,6 +13,8 @@ public record ActionStep(
         FLEE_FROM_DANGER,
         ATTACK_NEAREST_HOSTILE,
         EAT_INVENTORY_FOOD,
+        GIVE_FOOD_TO_OWNER,
+        HUNT_FOOD_ANIMAL,
         REST_OR_SLEEP,
         FOLLOW_OWNER,
         WAIT_IN_PLACE,
