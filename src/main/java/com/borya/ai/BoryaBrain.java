@@ -23,6 +23,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.animal.Animal;
@@ -38,9 +39,9 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Comparator;
@@ -65,6 +66,9 @@ public final class BoryaBrain {
     private int ambientReactionCooldown;
     private int staringTicks;
     private int lastHouseScore;
+    private int curiousTicks;
+    private int curiousCooldown;
+    private @Nullable Vec3 curiousTarget;
     private boolean lastKnownNight;
     private boolean lastKnownRain;
 
@@ -77,6 +81,7 @@ public final class BoryaBrain {
         if (this.borya.isUnconscious()) {
             this.currentState = BoryaState.UNCONSCIOUS;
             this.borya.setSleepingOnBed(false);
+            this.borya.setCuriousCrouching(false);
             this.borya.setMoodCode(2);
             this.navigation.reset();
             return;
@@ -85,6 +90,10 @@ public final class BoryaBrain {
         long t0 = System.nanoTime();
         WorldSnapshot snap = this.perception.getOrRefresh(this.borya, level, false);
         this.diagnostics.recordPerceptionTimeNs(System.nanoTime() - t0);
+
+        if (this.borya.tickCount % 5 == 0) {
+            updateEyeTracking(snap);
+        }
 
         if (this.borya.tickCount % 20 == 0) {
             boolean activeWork = this.currentState == BoryaState.MINING
@@ -113,7 +122,6 @@ public final class BoryaBrain {
             }
         }
 
-        // Быстрый подбор брошенных рядом предметов (клавишей Q)
         if (this.borya.tickCount % 15 == 0) {
             pickupVeryCloseDrops(level);
         }
@@ -143,7 +151,121 @@ public final class BoryaBrain {
         }
 
         this.ticksOnCurrentGoal++;
+
+        // Фаза любопытного приседания и рассматривания объекта
+        if (handleCuriousInspection(snap)) {
+            return;
+        }
+
         executeCurrentPlan(level, snap);
+    }
+
+    private boolean handleCuriousInspection(WorldSnapshot snap) {
+        if (this.curiousCooldown > 0) {
+            this.curiousCooldown--;
+        }
+
+        boolean emergency = snap.dangerExplosiveOrBeeNearby() || snap.hostileCount() > 0
+                || this.currentState == BoryaState.SLEEPING || this.currentState == BoryaState.RESTING;
+        if (emergency) {
+            stopCuriousInspection();
+            return false;
+        }
+
+        if (this.curiousTicks > 0) {
+            this.curiousTicks--;
+            this.navigation.reset();
+            this.borya.setCuriousCrouching(true);
+            this.borya.setMoodCode(5);
+            if (this.curiousTarget != null) {
+                this.borya.getLookControl().setLookAt(this.curiousTarget.x, this.curiousTarget.y, this.curiousTarget.z,
+                        25.0F, 30.0F);
+            }
+            if (this.curiousTicks == 0) {
+                stopCuriousInspection();
+            }
+            return true;
+        }
+
+        boolean freeToInspect = this.currentState == BoryaState.IDLE
+                || this.currentState == BoryaState.EXPLORING
+                || (this.currentState == BoryaState.FOLLOWING && snap.distanceToOwner() <= 3.5D);
+        if (!freeToInspect || this.curiousCooldown > 0) {
+            return false;
+        }
+
+        Vec3 target = null;
+        String detail = "";
+        if (snap.ownerCrouching() && snap.ownerPos() != null && snap.distanceToOwner() <= 4.5D) {
+            target = Vec3.atCenterOf(snap.ownerPos());
+            detail = "crouch";
+        } else if (snap.nearestFlowerPos() != null && snap.nearestFlowerPos().distSqr(snap.boryaPos()) <= 25.0D) {
+            target = Vec3.atCenterOf(snap.nearestFlowerPos());
+            detail = "flower";
+        } else if (snap.nearestItemDropPos() != null && snap.nearestItemDropPos().distSqr(snap.boryaPos()) <= 25.0D) {
+            target = Vec3.atCenterOf(snap.nearestItemDropPos());
+            detail = "item";
+        } else if (snap.nearestOrePos() != null && snap.nearestOrePos().distSqr(snap.boryaPos()) <= 25.0D) {
+            target = Vec3.atCenterOf(snap.nearestOrePos());
+            detail = "ore";
+        }
+
+        if (target != null && this.borya.getRandom().nextFloat() < 0.08F) {
+            this.curiousTarget = target;
+            this.curiousTicks = 55 + this.borya.getRandom().nextInt(25);
+            this.curiousCooldown = 260;
+            this.borya.setCuriousCrouching(true);
+            this.borya.setHeadTilt((this.borya.getRandom().nextBoolean() ? 1.0F : -1.0F) * 0.24F);
+            this.borya.setMoodCode(5);
+            if (this.ambientReactionCooldown <= 0) {
+                this.ambientReactionCooldown = 180;
+                this.borya.say(DialogueContext.Situation.CURIOUS_INSPECT, detail);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void stopCuriousInspection() {
+        this.curiousTicks = 0;
+        this.curiousTarget = null;
+        this.borya.setCuriousCrouching(false);
+        this.borya.setHeadTilt(0.0F);
+    }
+
+    private void updateEyeTracking(WorldSnapshot snap) {
+        Vec3 target = this.curiousTarget;
+        if (target == null && snap.nearestHostilePos() != null) {
+            target = Vec3.atCenterOf(snap.nearestHostilePos());
+        } else if (target == null && snap.ownerPresent() && snap.distanceToOwner() <= 10.0D && snap.ownerPos() != null) {
+            target = Vec3.atCenterOf(snap.ownerPos()).add(0.0D, 1.4D, 0.0D);
+        } else if (target == null && snap.nearestFlowerPos() != null) {
+            target = Vec3.atCenterOf(snap.nearestFlowerPos());
+        }
+
+        if (target == null) {
+            float idleSweep = (float) Math.sin(this.borya.tickCount * 0.05D) * 0.55F;
+            this.borya.setEyeLook(idleSweep, 0.0F);
+            return;
+        }
+
+        double dx = target.x - this.borya.getX();
+        double dy = target.y - this.borya.getEyeY();
+        double dz = target.z - this.borya.getZ();
+        double horizDist = Math.sqrt(dx * dx + dz * dz);
+        if (horizDist > 0.05D) {
+            float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0D);
+            float yawDiff = Mth.wrapDegrees(targetYaw - this.borya.getYHeadRot());
+            float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, horizDist)));
+            float pitchDiff = targetPitch - this.borya.getXRot();
+            float eyeX = Mth.clamp(-yawDiff / 32.0F, -1.0F, 1.0F);
+            float eyeY = Mth.clamp(pitchDiff / 32.0F, -1.0F, 1.0F);
+            // Лёгкое живое поглядывание в сторону, когда голова уже наведена ровно
+            if (Math.abs(eyeX) < 0.12F && (this.borya.tickCount % 70) < 16) {
+                eyeX = ((this.borya.tickCount / 70) % 2 == 0 ? 0.35F : -0.35F);
+            }
+            this.borya.setEyeLook(eyeX, eyeY);
+        }
     }
 
     private void handleAmbientLiveliness(ServerLevel level, WorldSnapshot snap) {
@@ -194,7 +316,6 @@ public final class BoryaBrain {
             }
         }
 
-        // Если голоден и нет еды в рюкзаке — пробует взять из сундука рядом
         if (this.borya.getNeeds().get(NeedType.HUNGER) < 42.0D && !snap.hasFoodInInventory()
                 && snap.nearestChestPos() != null) {
             tryTakeFoodFromChest(level, snap.nearestChestPos());
@@ -208,14 +329,16 @@ public final class BoryaBrain {
         boolean sleeping = this.currentState == BoryaState.SLEEPING || this.currentState == BoryaState.RESTING;
         this.borya.setSleepingOnBed(sleeping);
 
-        if (snap.dangerExplosiveOrBeeNearby() || snap.hostileCount() > 0 || this.currentState == BoryaState.FLEEING) {
+        if (this.curiousTicks > 0) {
+            this.borya.setMoodCode(5); // любопытный
+        } else if (snap.dangerExplosiveOrBeeNearby() || snap.hostileCount() > 0 || this.currentState == BoryaState.FLEEING) {
             this.borya.setMoodCode(2); // испуг
         } else if (this.borya.isInWater() || this.borya.getNeeds().get(NeedType.HUNGER) < 25.0D) {
             this.borya.setMoodCode(3); // ворчит
         } else if (this.borya.getNeeds().get(NeedType.FATIGUE) > 70.0D || sleeping) {
             this.borya.setMoodCode(4); // сонный
         } else if (snap.nearHome() || this.borya.getNeeds().get(NeedType.SOCIAL) > 75.0D) {
-            this.borya.setMoodCode(1); // довольный
+            this.borya.setMoodCode(1); // довольный ^ ^
         } else {
             this.borya.setMoodCode(0); // обычный
         }
@@ -297,6 +420,7 @@ public final class BoryaBrain {
                 this.ticksOnCurrentGoal = 0;
                 this.navigation.reset();
                 this.borya.setSleepingOnBed(false);
+                stopCuriousInspection();
                 if (chosen == GoalType.RETURN_HOME_AND_REST) {
                     this.borya.say(DialogueContext.Situation.RETURNING_HOME, "");
                 } else if (chosen == GoalType.FLEE_DANGER && !snap.dangerExplosiveOrBeeNearby()) {
@@ -807,6 +931,7 @@ public final class BoryaBrain {
         this.activePlan = null;
         this.decisionCooldown = 0;
         this.borya.setSleepingOnBed(false);
+        stopCuriousInspection();
         this.ticksOnCurrentGoal = BoryaConfig.MIN_GOAL_HOLD_TICKS.get();
     }
 
@@ -817,6 +942,7 @@ public final class BoryaBrain {
         this.currentGoal = GoalType.IDLE_OBSERVE;
         this.currentState = BoryaState.IDLE;
         this.borya.setSleepingOnBed(false);
+        stopCuriousInspection();
         this.decisionCooldown = 0;
     }
 

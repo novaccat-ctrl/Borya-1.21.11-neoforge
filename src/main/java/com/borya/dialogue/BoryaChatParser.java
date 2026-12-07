@@ -27,17 +27,30 @@ public final class BoryaChatParser {
     }
 
     public static String normalize(String raw) {
-        if (raw == null) {
+        if (raw == null || raw.isEmpty()) {
             return "";
         }
-        return raw.toLowerCase(Locale.ROOT)
-                .replace('ё', 'е')
-                .replaceAll("[.,!?;:()\"'«»]", " ")
-                .replaceAll("\\s+", " ")
-                .trim();
+        String lower = raw.toLowerCase(Locale.ROOT).replace('ё', 'е').trim();
+        if (lower.startsWith("/")) {
+            return lower;
+        }
+        StringBuilder sb = new StringBuilder(lower.length());
+        boolean lastSpace = true;
+        for (int i = 0; i < lower.length(); i++) {
+            char c = lower.charAt(i);
+            if (Character.isLetterOrDigit(c)) {
+                sb.append(c);
+                lastSpace = false;
+            } else if (!lastSpace) {
+                sb.append(' ');
+                lastSpace = true;
+            }
+        }
+        return sb.toString().trim();
     }
 
     public static boolean isAddressedToBorya(String normalized) {
+        String padded = " " + normalized + " ";
         return normalized.contains("боря")
                 || normalized.contains("борь")
                 || normalized.contains("борис")
@@ -46,7 +59,9 @@ public final class BoryaChatParser {
                 || normalized.contains("котик")
                 || normalized.contains("котя")
                 || normalized.contains("киса")
-                || normalized.matches(".*\\bкот\\b.*");
+                || padded.contains(" кот ")
+                || padded.contains(" кота ")
+                || padded.contains(" коту ");
     }
 
     public static ChatIntent parse(String rawText, boolean boryaVeryClose) {
@@ -54,17 +69,14 @@ public final class BoryaChatParser {
         if (norm.isEmpty() || norm.startsWith("/")) {
             return ChatIntent.NONE;
         }
-
         boolean addressed = isAddressedToBorya(norm);
         ChatIntent intent = detectIntent(norm);
-
         if (intent == ChatIntent.NONE) {
             return ChatIntent.NONE;
         }
         if (addressed) {
             return intent;
         }
-        // Если имени нет, реагируем только когда Боря совсем рядом и это явное обращение
         if (boryaVeryClose && intent != ChatIntent.SCOLD) {
             return intent;
         }
@@ -85,7 +97,7 @@ public final class BoryaChatParser {
             return ChatIntent.GO_HOME;
         }
         if (containsAny(s, "спать", "отдохни", "отдыхай", "ложись", "поспи", "устал")) {
-            if (containsAny(s, "ты устал", "устал?")) {
+            if (containsAny(s, "ты устал")) {
                 return ChatIntent.ASK_STATUS;
             }
             return ChatIntent.SLEEP_REST;

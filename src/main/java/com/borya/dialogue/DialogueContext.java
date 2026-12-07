@@ -39,6 +39,7 @@ public record DialogueContext(
         HOUSE_PROGRESS,
         CHOPPING_WOOD,
         CHEST_TOOK_FOOD,
-        TNT_PANIC
+        TNT_PANIC,
+        CURIOUS_INSPECT
     }
 }

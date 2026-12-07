@@ -16,6 +16,7 @@ public record WorldSnapshot(
         double distanceToOwner,
         boolean ownerLookingAtBorya,
         boolean ownerEatingNearby,
+        boolean ownerCrouching,
         double healthRatio,
         int hostileCount,
         boolean dangerExplosiveOrBeeNearby,
@@ -26,6 +27,7 @@ public record WorldSnapshot(
         @Nullable BlockPos nearestMatureCropPos,
         @Nullable BlockPos nearestOrePos,
         @Nullable BlockPos nearestLogPos,
+        @Nullable BlockPos nearestFlowerPos,
         @Nullable BlockPos nearestItemDropPos,
         @Nullable BlockPos nearestBreedableAnimalPos,
         @Nullable String nearbyWildlifeKind,
@@ -43,8 +45,8 @@ public record WorldSnapshot(
     public static WorldSnapshot empty(BlockPos pos) {
         return new WorldSnapshot(
                 0L, false, false, false, "minecraft:plains", "minecraft:overworld",
-                pos, false, null, Double.MAX_VALUE, false, false, 1.0D,
-                0, false, null, null, null, null, null, null, null, null, null, null,
+                pos, false, null, Double.MAX_VALUE, false, false, false, 1.0D,
+                0, false, null, null, null, null, null, null, null, null, null, null, null,
                 false, 0, false, false, false, false, false, false, false, 0.0D
         );
     }
@@ -54,10 +56,10 @@ public record WorldSnapshot(
                 this.gameTime, this.isNight, this.isRaining, this.isThundering,
                 this.biomeId, this.dimensionId, this.boryaPos,
                 this.ownerPresent, this.ownerPos, this.distanceToOwner,
-                this.ownerLookingAtBorya, this.ownerEatingNearby, hpRatio,
+                this.ownerLookingAtBorya, this.ownerEatingNearby, this.ownerCrouching, hpRatio,
                 count, this.dangerExplosiveOrBeeNearby, hostilePos,
                 this.nearestBedPos, this.nearestChestPos, this.nearestCraftingTablePos,
-                this.nearestMatureCropPos, this.nearestOrePos, this.nearestLogPos,
+                this.nearestMatureCropPos, this.nearestOrePos, this.nearestLogPos, this.nearestFlowerPos,
                 this.nearestItemDropPos, this.nearestBreedableAnimalPos, this.nearbyWildlifeKind,
                 this.nearHome, this.houseCozyScore, this.hasFoodInInventory,
                 this.hasPickaxe, this.hasAxe, this.hasWeapon, this.hasSeeds,
@@ -70,10 +72,10 @@ public record WorldSnapshot(
                 this.gameTime, this.isNight, this.isRaining, this.isThundering,
                 this.biomeId, this.dimensionId, this.boryaPos,
                 this.ownerPresent, this.ownerPos, this.distanceToOwner,
-                this.ownerLookingAtBorya, this.ownerEatingNearby, this.healthRatio,
+                this.ownerLookingAtBorya, this.ownerEatingNearby, this.ownerCrouching, this.healthRatio,
                 this.hostileCount, this.dangerExplosiveOrBeeNearby, this.nearestHostilePos,
                 this.nearestBedPos, this.nearestChestPos, this.nearestCraftingTablePos,
-                this.nearestMatureCropPos, orePos, this.nearestLogPos,
+                this.nearestMatureCropPos, orePos, this.nearestLogPos, this.nearestFlowerPos,
                 this.nearestItemDropPos, this.nearestBreedableAnimalPos, this.nearbyWildlifeKind,
                 this.nearHome, this.houseCozyScore, this.hasFoodInInventory,
                 hasPick, this.hasAxe, this.hasWeapon, this.hasSeeds,

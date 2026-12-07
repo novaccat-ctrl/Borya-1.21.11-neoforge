@@ -55,8 +55,16 @@ public class BoryaEntity extends PathfinderMob {
             SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_SLEEPING_ON_BED =
             SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_CURIOUS_CROUCH =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_MOOD =
             SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DATA_HEAD_TILT =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_EYE_LOOK_X =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_EYE_LOOK_Y =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.FLOAT);
 
     private static final String TAG_FOLLOWING = "borya_following";
     private static final String TAG_WAITING = "borya_waiting";
@@ -98,7 +106,11 @@ public class BoryaEntity extends PathfinderMob {
         builder.define(DATA_WAITING, false);
         builder.define(DATA_UNCONSCIOUS, false);
         builder.define(DATA_SLEEPING_ON_BED, false);
+        builder.define(DATA_CURIOUS_CROUCH, false);
         builder.define(DATA_MOOD, 0);
+        builder.define(DATA_HEAD_TILT, 0.0F);
+        builder.define(DATA_EYE_LOOK_X, 0.0F);
+        builder.define(DATA_EYE_LOOK_Y, 0.0F);
     }
 
     @Override
@@ -151,6 +163,7 @@ public class BoryaEntity extends PathfinderMob {
                 this.relationships.onGiftReceived(favorite);
                 this.needs.onSocialInteraction();
                 this.equipBestGearFromInventory();
+                this.setMoodCode(1);
                 this.memory.addEpisode(this.level().getGameTime(), "social",
                         "Получил подарок: " + gift.getHoverName().getString(), this.blockPosition(), 3);
                 say(DialogueContext.Situation.GIFT_RECEIVED, gift.getHoverName().getString());
@@ -178,6 +191,8 @@ public class BoryaEntity extends PathfinderMob {
             this.learning.recordDangerAt(this.blockPosition());
             this.needs.add(NeedType.SAFETY, -25.0D);
             this.setSleepingOnBed(false);
+            this.setCuriousCrouching(false);
+            this.setMoodCode(2);
             if (damageSource.getEntity() instanceof Player attacker && attacker.getUUID().equals(this.ownerUuid)) {
                 this.relationships.onFriendlyFireOrHarm();
             }
@@ -194,6 +209,7 @@ public class BoryaEntity extends PathfinderMob {
     public void enterUnconsciousState() {
         this.setUnconscious(true);
         this.setSleepingOnBed(false);
+        this.setCuriousCrouching(false);
         this.brain.resetStuckState();
         say(DialogueContext.Situation.EXHAUSTED, "");
     }
@@ -204,6 +220,7 @@ public class BoryaEntity extends PathfinderMob {
         this.needs.set(NeedType.REST, 65.0D);
         this.setHealth(Math.max(this.getHealth(), 8.0F));
         this.relationships.onHelpedPlayerOrRevived();
+        this.setMoodCode(1);
         say(DialogueContext.Situation.WOKE_UP, "");
     }
 
@@ -239,7 +256,6 @@ public class BoryaEntity extends PathfinderMob {
 
         Player owner = getOwner();
         if (owner != null && owner.level() == serverLevel && owner.distanceToSqr(this) <= 2500.0D) {
-            // Основной живой вывод — прямо над хотбаром (Actionbar)
             owner.displayClientMessage(Component.literal("§e" + line), true);
             if (urgent) {
                 owner.displayClientMessage(Component.literal("§b[Боря]§r " + line), false);
@@ -398,12 +414,42 @@ public class BoryaEntity extends PathfinderMob {
         this.entityData.set(DATA_SLEEPING_ON_BED, sleeping);
     }
 
+    public boolean isCuriousCrouching() {
+        return this.entityData.get(DATA_CURIOUS_CROUCH);
+    }
+
+    public void setCuriousCrouching(boolean crouching) {
+        this.entityData.set(DATA_CURIOUS_CROUCH, crouching);
+        this.setShiftKeyDown(crouching);
+    }
+
     public int getMoodCode() {
         return this.entityData.get(DATA_MOOD);
     }
 
     public void setMoodCode(int mood) {
         this.entityData.set(DATA_MOOD, mood);
+    }
+
+    public float getHeadTilt() {
+        return this.entityData.get(DATA_HEAD_TILT);
+    }
+
+    public void setHeadTilt(float tilt) {
+        this.entityData.set(DATA_HEAD_TILT, tilt);
+    }
+
+    public float getEyeLookX() {
+        return this.entityData.get(DATA_EYE_LOOK_X);
+    }
+
+    public float getEyeLookY() {
+        return this.entityData.get(DATA_EYE_LOOK_Y);
+    }
+
+    public void setEyeLook(float x, float y) {
+        this.entityData.set(DATA_EYE_LOOK_X, x);
+        this.entityData.set(DATA_EYE_LOOK_Y, y);
     }
 
     @Nullable

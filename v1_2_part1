@@ -1,0 +1,479 @@
+from pathlib import Path
+
+FILES = {}
+
+FILES["gradle.properties"] = """org.gradle.jvmargs=-Xmx3G
+org.gradle.daemon=true
+org.gradle.parallel=true
+org.gradle.caching=true
+
+minecraft_version=1.21.11
+minecraft_version_range=[1.21.11]
+neo_version=21.11.45
+neo_version_range=[21.11,)
+loader_version_range=[1,)
+
+parchment_minecraft_version=1.21.11
+parchment_mappings_version=2025.12.20
+
+mod_id=borya
+mod_name=Borya - Autonomous Companion
+mod_license=MIT
+mod_version=1.2.0
+mod_group_id=com.borya
+mod_authors=BoryaMod Team
+mod_description=Автономный котик-компаньон Боря для Minecraft 1.21.11 (NeoForge).
+"""
+
+FILES["scripts/generate_assets.py"] = r'''#!/usr/bin/env python3
+from pathlib import Path
+import struct
+import zlib
+
+
+def write_png(path: Path, width: int, height: int, pixels: list[tuple[int, int, int, int]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw_rows = bytearray()
+    for y in range(height):
+        raw_rows.append(0)
+        row_start = y * width
+        for x in range(width):
+            r, g, b, a = pixels[row_start + x]
+            raw_rows.extend((r, g, b, a))
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    idat = zlib.compress(bytes(raw_rows), level=9)
+    png_bytes = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+    path.write_bytes(png_bytes)
+
+
+def fill_rect(buf, img_w, x0, y0, w, h, color):
+    for y in range(y0, y0 + h):
+        for x in range(x0, x0 + w):
+            buf[y * img_w + x] = color
+
+
+def set_px(buf, img_w, x, y, color):
+    buf[y * img_w + x] = color
+
+
+def build_borya_skin(out_path: Path) -> None:
+    w, h = 64, 64
+    transparent = (0, 0, 0, 0)
+    buf = [transparent] * (w * h)
+
+    fur = (20, 20, 24, 255)
+    fur_deep = (13, 13, 17, 255)
+    fur_soft = (30, 30, 36, 255)
+    ear_inner = (178, 102, 118, 255)
+    nose = (214, 128, 144, 255)
+    cream = (238, 232, 218, 255)
+    cream_soft = (205, 198, 184, 255)
+
+    eye_gold = (246, 208, 74, 255)
+    eye_bright = (255, 232, 118, 255)
+    eye_edge = (218, 172, 48, 255)
+    pupil = (12, 12, 16, 255)
+
+    # Голова (0,0 .. 32,16) — чистая бархатная мордочка котика
+    fill_rect(buf, w, 0, 0, 32, 16, fur)
+    fill_rect(buf, w, 8, 0, 8, 8, fur_soft)      # макушка
+    fill_rect(buf, w, 8, 13, 8, 3, fur_soft)     # щёчки
+    set_px(buf, w, 11, 13, nose)                 # носик
+    set_px(buf, w, 12, 13, nose)
+    set_px(buf, w, 11, 14, cream_soft)           # усики/ротик
+    set_px(buf, w, 12, 14, cream_soft)
+
+    # Ноги (0,16 .. 16,32) с мягкими светлыми носочками
+    fill_rect(buf, w, 0, 16, 16, 16, fur)
+    fill_rect(buf, w, 0, 29, 16, 3, cream)
+    fill_rect(buf, w, 0, 28, 16, 1, fur_soft)
+
+    # Тело (16,16 .. 40,32) — белое пятнышко на грудке, мягкая спинка
+    fill_rect(buf, w, 16, 16, 24, 16, fur)
+    fill_rect(buf, w, 32, 20, 8, 12, fur_deep)   # спинка
+    fill_rect(buf, w, 22, 21, 4, 6, cream)       # грудка
+    fill_rect(buf, w, 23, 27, 2, 2, cream_soft)
+
+    # Лапки-ручки (40,16 .. 56,32)
+    fill_rect(buf, w, 40, 16, 16, 16, fur)
+    fill_rect(buf, w, 40, 29, 16, 3, cream)
+    fill_rect(buf, w, 40, 28, 16, 1, fur_soft)
+
+    # Левое ушко (texOffs(0, 32), 3x3x2 -> 10x5)
+    fill_rect(buf, w, 0, 32, 10, 5, fur)
+    set_px(buf, w, 2, 34, ear_inner)
+    set_px(buf, w, 3, 34, ear_inner)
+    set_px(buf, w, 2, 35, ear_inner)
+
+    # Правое ушко (texOffs(12, 32), 3x3x2 -> 10x5)
+    fill_rect(buf, w, 12, 32, 10, 5, fur)
+    set_px(buf, w, 14, 34, ear_inner)
+    set_px(buf, w, 15, 34, ear_inner)
+    set_px(buf, w, 15, 35, ear_inner)
+
+    # Основание хвоста (texOffs(24, 32), 2x2x4 -> 12x6)
+    fill_rect(buf, w, 24, 32, 12, 6, fur)
+
+    # Кончик хвоста со светлой кисточкой (texOffs(38, 32), 2x2x4 -> 12x6)
+    fill_rect(buf, w, 38, 32, 12, 6, fur)
+    fill_rect(buf, w, 40, 32, 2, 2, cream)
+    fill_rect(buf, w, 42, 34, 2, 2, cream)
+
+    # Фон глаз (texOffs(0, 42), 3x3x1 -> 8x4)
+    fill_rect(buf, w, 0, 42, 8, 4, eye_gold)
+    fill_rect(buf, w, 1, 43, 3, 1, eye_bright)
+    fill_rect(buf, w, 1, 45, 3, 1, eye_edge)
+
+    # Зрачок (texOffs(10, 42), 1x2x1 -> 4x3)
+    fill_rect(buf, w, 10, 42, 4, 3, pupil)
+
+    # Верхнее веко (texOffs(0, 48), 3x3x1 -> 8x4)
+    fill_rect(buf, w, 0, 48, 8, 4, fur)
+    fill_rect(buf, w, 1, 51, 3, 1, fur_deep)
+
+    # Нижнее веко для улыбки (texOffs(10, 48), 3x2x1 -> 8x3)
+    fill_rect(buf, w, 10, 48, 8, 3, fur)
+    fill_rect(buf, w, 11, 49, 3, 1, fur_soft)
+
+    write_png(out_path, w, h, buf)
+
+
+def build_spawn_egg(out_path: Path) -> None:
+    w, h = 16, 16
+    transparent = (0, 0, 0, 0)
+    buf = [transparent] * (w * h)
+    outline = (13, 13, 17, 255)
+    base = (24, 24, 30, 255)
+    amber = (246, 208, 74, 255)
+    cream = (238, 232, 218, 255)
+    rows = {2: (6, 9), 3: (5, 10), 4: (4, 11), 5: (4, 11), 6: (3, 12), 7: (3, 12),
+            8: (3, 12), 9: (3, 12), 10: (3, 12), 11: (4, 11), 12: (4, 11), 13: (5, 10)}
+    for y, (x0, x1) in rows.items():
+        for x in range(x0, x1 + 1):
+            set_px(buf, w, x, y, outline if (y in (2, 13) or x in (x0, x1)) else base)
+    for (x, y) in [(5, 6), (6, 6), (5, 7), (6, 7), (9, 6), (10, 6), (9, 7), (10, 7)]:
+        set_px(buf, w, x, y, amber)
+    for (x, y) in [(6, 10), (7, 10), (8, 10), (9, 10), (7, 11), (8, 11)]:
+        set_px(buf, w, x, y, cream)
+    write_png(out_path, w, h, buf)
+
+
+if __name__ == "__main__":
+    root = Path(__file__).resolve().parent.parent
+    build_borya_skin(root / "src/main/resources/assets/borya/textures/entity/borya.png")
+    build_spawn_egg(root / "src/main/resources/assets/borya/textures/item/borya_spawn_egg.png")
+    print("Generated Borya v1.2.0 cat textures.")
+'''
+
+FILES["src/main/java/com/borya/client/renderer/BoryaRenderState.java"] = """package com.borya.client.renderer;
+
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+
+public class BoryaRenderState extends HumanoidRenderState {
+    public int moodCode;
+    public float blinkProgress;
+    public boolean sleepingOnBed;
+    public boolean curiousInspect;
+    public float headTilt;
+    public float eyeLookX;
+    public float eyeLookY;
+}
+"""
+
+FILES["src/main/java/com/borya/client/model/BoryaModel.java"] = """package com.borya.client.model;
+
+import com.borya.BoryaMod;
+import com.borya.client.renderer.BoryaRenderState;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.resources.Identifier;
+
+public class BoryaModel extends HumanoidModel<BoryaRenderState> {
+
+    public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(
+            Identifier.fromNamespaceAndPath(BoryaMod.MOD_ID, "borya"),
+            "main"
+    );
+
+    private final ModelPart earLeft;
+    private final ModelPart earRight;
+    private final ModelPart leftPupil;
+    private final ModelPart rightPupil;
+    private final ModelPart leftTopLid;
+    private final ModelPart rightTopLid;
+    private final ModelPart leftBotLid;
+    private final ModelPart rightBotLid;
+    private final ModelPart tail;
+    private final ModelPart tailTip;
+
+    public BoryaModel(ModelPart root) {
+        super(root);
+        ModelPart head = root.getChild("head");
+        ModelPart body = root.getChild("body");
+        this.earLeft = head.getChild("ear_left");
+        this.earRight = head.getChild("ear_right");
+        this.leftPupil = head.getChild("left_pupil");
+        this.rightPupil = head.getChild("right_pupil");
+        this.leftTopLid = head.getChild("left_top_lid");
+        this.rightTopLid = head.getChild("right_top_lid");
+        this.leftBotLid = head.getChild("left_bot_lid");
+        this.rightBotLid = head.getChild("right_bot_lid");
+        this.tail = body.getChild("tail");
+        this.tailTip = this.tail.getChild("tail_tip");
+    }
+
+    public static LayerDefinition createBodyLayer() {
+        MeshDefinition mesh = HumanoidModel.createMesh(CubeDeformation.NONE, 0.0F);
+        PartDefinition root = mesh.getRoot();
+        PartDefinition head = root.getChild("head");
+        PartDefinition body = root.getChild("body");
+
+        head.addOrReplaceChild(
+                "ear_left",
+                CubeListBuilder.create().texOffs(0, 32).addBox(-1.5F, -3.0F, -1.0F, 3.0F, 3.0F, 2.0F),
+                PartPose.offset(2.4F, -8.0F, 0.0F)
+        );
+        head.addOrReplaceChild(
+                "ear_right",
+                CubeListBuilder.create().texOffs(12, 32).addBox(-1.5F, -3.0F, -1.0F, 3.0F, 3.0F, 2.0F),
+                PartPose.offset(-2.4F, -8.0F, 0.0F)
+        );
+
+        // Крупные выразительные янтарные глаза (3.0 x 3.2)
+        head.addOrReplaceChild(
+                "left_eye_bg",
+                CubeListBuilder.create().texOffs(0, 42).addBox(0.6F, -5.2F, -4.08F, 3.0F, 3.2F, 0.2F),
+                PartPose.ZERO
+        );
+        head.addOrReplaceChild(
+                "right_eye_bg",
+                CubeListBuilder.create().texOffs(0, 42).addBox(-3.6F, -5.2F, -4.08F, 3.0F, 3.2F, 0.2F),
+                PartPose.ZERO
+        );
+
+        // Подвижные зрачки
+        head.addOrReplaceChild(
+                "left_pupil",
+                CubeListBuilder.create().texOffs(10, 42).addBox(-0.6F, -1.0F, 0.0F, 1.2F, 2.0F, 0.2F),
+                PartPose.offset(2.1F, -3.5F, -4.18F)
+        );
+        head.addOrReplaceChild(
+                "right_pupil",
+                CubeListBuilder.create().texOffs(10, 42).addBox(-0.6F, -1.0F, 0.0F, 1.2F, 2.0F, 0.2F),
+                PartPose.offset(-2.1F, -3.5F, -4.18F)
+        );
+
+        // Верхние веки (опускаются сверху вниз)
+        head.addOrReplaceChild(
+                "left_top_lid",
+                CubeListBuilder.create().texOffs(0, 48).addBox(-1.5F, 0.0F, 0.0F, 3.0F, 3.2F, 0.2F),
+                PartPose.offset(2.1F, -5.2F, -4.24F)
+        );
+        head.addOrReplaceChild(
+                "right_top_lid",
+                CubeListBuilder.create().texOffs(0, 48).addBox(-1.5F, 0.0F, 0.0F, 3.0F, 3.2F, 0.2F),
+                PartPose.offset(-2.1F, -5.2F, -4.24F)
+        );
+
+        // Нижние веки (приподнимаются снизу вверх для улыбки ^ ^)
+        head.addOrReplaceChild(
+                "left_bot_lid",
+                CubeListBuilder.create().texOffs(10, 48).addBox(-1.5F, -1.6F, 0.0F, 3.0F, 1.6F, 0.2F),
+                PartPose.offset(2.1F, -2.0F, -4.24F)
+        );
+        head.addOrReplaceChild(
+                "right_bot_lid",
+                CubeListBuilder.create().texOffs(10, 48).addBox(-1.5F, -1.6F, 0.0F, 3.0F, 1.6F, 0.2F),
+                PartPose.offset(-2.1F, -2.0F, -4.24F)
+        );
+
+        // Гибкий двухсегментный хвост
+        PartDefinition tailDef = body.addOrReplaceChild(
+                "tail",
+                CubeListBuilder.create().texOffs(24, 32).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 4.0F),
+                PartPose.offset(0.0F, 10.5F, 2.0F)
+        );
+        tailDef.addOrReplaceChild(
+                "tail_tip",
+                CubeListBuilder.create().texOffs(38, 32).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 4.0F),
+                PartPose.offset(0.0F, 0.0F, 3.8F)
+        );
+
+        return LayerDefinition.create(mesh, 64, 64);
+    }
+
+    @Override
+    public void setupAnim(BoryaRenderState state) {
+        super.setupAnim(state);
+
+        // Наклон головы с любопытством набок + жест лапки при рассматривании
+        if (state.curiousInspect && !state.sleepingOnBed) {
+            this.head.zRot += state.headTilt;
+            this.rightArm.xRot = -0.62F + (float) Math.sin(state.ageInTicks * 0.16F) * 0.08F;
+            this.rightArm.zRot = -0.15F;
+        } else {
+            this.head.zRot += state.headTilt * 0.4F;
+        }
+
+        // Гибкий хвост (волна из двух сегментов)
+        float wave1 = (float) Math.sin(state.ageInTicks * 0.15F);
+        float wave2 = (float) Math.sin(state.ageInTicks * 0.15F - 0.9F);
+        float amp = state.moodCode == 1 ? 0.45F : (state.curiousInspect ? 0.30F : 0.20F);
+        this.tail.yRot = wave1 * amp;
+        this.tailTip.yRot = wave2 * amp * 1.15F;
+        this.tail.xRot = state.moodCode == 2 ? -0.35F : 0.38F;
+        this.tailTip.xRot = state.moodCode == 2 ? -0.25F : 0.22F;
+
+        // Ушки реагируют на эмоции
+        float earRoll = switch (state.moodCode) {
+            case 2 -> 0.55F; // испуг — прижаты вбок
+            case 3 -> 0.32F; // ворчание
+            case 1 -> -0.10F + wave1 * 0.06F; // радость
+            case 5 -> -0.08F; // любопытство — торчком
+            default -> 0.05F;
+        };
+        this.earLeft.zRot = earRoll;
+        this.earRight.zRot = -earRoll;
+
+        // Живое слежение зрачков + реакция размера на эмоции
+        float jitterX = state.moodCode == 2 ? (float) Math.sin(state.ageInTicks * 1.3F) * 0.18F : 0.0F;
+        this.leftPupil.x = 2.1F + state.eyeLookX * 0.72F + jitterX;
+        this.rightPupil.x = -2.1F + state.eyeLookX * 0.72F + jitterX;
+        this.leftPupil.y = -3.5F + state.eyeLookY * 0.48F;
+        this.rightPupil.y = -3.5F + state.eyeLookY * 0.48F;
+
+        float pupilScaleX = state.moodCode == 2 ? 0.60F : (state.moodCode == 5 || state.moodCode == 1 ? 1.18F : 1.0F);
+        float pupilScaleY = state.moodCode == 2 ? 0.65F : (state.moodCode == 5 ? 1.12F : 1.0F);
+        this.leftPupil.xScale = pupilScaleX;
+        this.rightPupil.xScale = pupilScaleX;
+        this.leftPupil.yScale = pupilScaleY;
+        this.rightPupil.yScale = pupilScaleY;
+
+        // Верхние и нижние веки (моргание + 6 эмоций)
+        float topRatio = state.sleepingOnBed ? 1.0F : state.blinkProgress;
+        float botRatio = 0.0F;
+        float browAngle = 0.0F;
+
+        if (!state.sleepingOnBed) {
+            switch (state.moodCode) {
+                case 1 -> botRatio = Math.max(botRatio, 0.52F); // HAPPY: улыбающиеся глаза ^ ^
+                case 2 -> {
+                    topRatio = 0.0F; // SCARED: распахнуты
+                    botRatio = 0.0F;
+                }
+                case 3 -> {
+                    topRatio = Math.max(topRatio, 0.36F); // GRUMPY: хмурый прищур
+                    browAngle = 0.18F;
+                }
+                case 4 -> topRatio = Math.max(topRatio, 0.52F); // SLEEPY: полуприкрытые
+                case 5 -> {
+                    topRatio = Math.max(topRatio, 0.05F); // CURIOUS: широко смотрит
+                    browAngle = -0.08F;
+                }
+                default -> {
+                }
+            }
+        }
+
+        this.leftTopLid.visible = topRatio > 0.02F;
+        this.rightTopLid.visible = topRatio > 0.02F;
+        this.leftTopLid.yScale = Math.min(1.02F, topRatio);
+        this.rightTopLid.yScale = Math.min(1.02F, topRatio);
+        this.leftTopLid.zRot = browAngle;
+        this.rightTopLid.zRot = -browAngle;
+
+        this.leftBotLid.visible = botRatio > 0.02F;
+        this.rightBotLid.visible = botRatio > 0.02F;
+        this.leftBotLid.yScale = Math.min(1.0F, botRatio);
+        this.rightBotLid.yScale = Math.min(1.0F, botRatio);
+
+        boolean eyesFullyClosed = state.sleepingOnBed || topRatio >= 0.92F;
+        this.leftPupil.visible = !eyesFullyClosed;
+        this.rightPupil.visible = !eyesFullyClosed;
+    }
+}
+"""
+
+FILES["src/main/java/com/borya/client/renderer/BoryaRenderer.java"] = """package com.borya.client.renderer;
+
+import com.borya.BoryaMod;
+import com.borya.client.model.BoryaModel;
+import com.borya.entity.BoryaEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.resources.Identifier;
+
+public class BoryaRenderer extends HumanoidMobRenderer<BoryaEntity, BoryaRenderState, BoryaModel> {
+
+    private static final Identifier TEXTURE =
+            Identifier.fromNamespaceAndPath(BoryaMod.MOD_ID, "textures/entity/borya.png");
+
+    public BoryaRenderer(EntityRendererProvider.Context context) {
+        super(context, new BoryaModel(context.bakeLayer(BoryaModel.LAYER_LOCATION)), 0.45F);
+    }
+
+    @Override
+    public BoryaRenderState createRenderState() {
+        return new BoryaRenderState();
+    }
+
+    @Override
+    public void extractRenderState(BoryaEntity entity, BoryaRenderState state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.moodCode = entity.getMoodCode();
+        state.sleepingOnBed = entity.isSleepingOnBed() || entity.isUnconscious();
+        state.curiousInspect = entity.isCuriousCrouching();
+        state.isCrouching = entity.isCuriousCrouching() || entity.isCrouching();
+        state.headTilt = entity.getHeadTilt();
+        state.eyeLookX = entity.getEyeLookX();
+        state.eyeLookY = entity.getEyeLookY();
+
+        if (state.sleepingOnBed) {
+            state.blinkProgress = 1.0F;
+        } else {
+            int cycle = entity.tickCount % 88;
+            if (cycle == 0 || cycle == 5) {
+                state.blinkProgress = 0.45F;
+            } else if (cycle >= 1 && cycle <= 4) {
+                state.blinkProgress = 1.0F;
+            } else {
+                state.blinkProgress = 0.0F;
+            }
+        }
+    }
+
+    @Override
+    protected void setupRotations(BoryaRenderState state, PoseStack poseStack, float bodyRot, float scale) {
+        super.setupRotations(state, poseStack, bodyRot, scale);
+        if (state.sleepingOnBed) {
+            poseStack.translate(0.0F, 0.28F, -0.35F);
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+        }
+    }
+
+    @Override
+    public Identifier getTextureLocation(BoryaRenderState renderState) {
+        return TEXTURE;
+    }
+}
+"""
+
+for rel_path, content in FILES.items():
+    p = Path(rel_path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(content, encoding="utf-8")
+    print("Updated:", rel_path)

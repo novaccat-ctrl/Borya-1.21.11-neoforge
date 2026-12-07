@@ -67,10 +67,12 @@ public final class PerceptionSystem {
 
         boolean ownerLookingAtBorya = false;
         boolean ownerEatingNearby = false;
+        boolean ownerCrouching = false;
         if (ownerPresent && distToOwner <= 6.5D) {
             Vec3 toBorya = borya.getEyePosition().subtract(owner.getEyePosition()).normalize();
             ownerLookingAtBorya = owner.getLookAngle().normalize().dot(toBorya) > 0.96D;
             ownerEatingNearby = owner.isUsingItem() && owner.getUseItem().get(DataComponents.FOOD) != null;
+            ownerCrouching = owner.isCrouching();
         }
 
         int radius = BoryaConfig.PERCEPTION_SCAN_RADIUS.get();
@@ -125,6 +127,7 @@ public final class PerceptionSystem {
         BlockPos nearestCrop = null;
         BlockPos nearestOre = null;
         BlockPos nearestLog = null;
+        BlockPos nearestFlower = null;
 
         double bestBedSq = Double.MAX_VALUE;
         double bestChestSq = Double.MAX_VALUE;
@@ -132,6 +135,7 @@ public final class PerceptionSystem {
         double bestCropSq = Double.MAX_VALUE;
         double bestOreSq = Double.MAX_VALUE;
         double bestLogSq = Double.MAX_VALUE;
+        double bestFlowerSq = Double.MAX_VALUE;
 
         boolean hasDoor = false;
         boolean hasFurnace = false;
@@ -169,6 +173,9 @@ public final class PerceptionSystem {
                     } else if (state.is(BlockTags.LOGS) && dSq < bestLogSq) {
                         bestLogSq = dSq;
                         nearestLog = cursor.immutable();
+                    } else if (state.is(BlockTags.FLOWERS) && dSq <= 36.0D && dSq < bestFlowerSq) {
+                        bestFlowerSq = dSq;
+                        nearestFlower = cursor.immutable();
                     }
 
                     if (dSq <= 49.0D) {
@@ -234,6 +241,7 @@ public final class PerceptionSystem {
                 distToOwner,
                 ownerLookingAtBorya,
                 ownerEatingNearby,
+                ownerCrouching,
                 borya.getHealth() / Math.max(1.0D, borya.getMaxHealth()),
                 monsters.size(),
                 dangerBeeOrTnt,
@@ -244,6 +252,7 @@ public final class PerceptionSystem {
                 nearestCrop,
                 nearestOre,
                 nearestLog,
+                nearestFlower,
                 nearestItem,
                 nearestAnimal,
                 wildlifeKind,

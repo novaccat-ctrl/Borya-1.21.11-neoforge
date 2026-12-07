@@ -40,8 +40,8 @@ public final class BoryaDialogueSystem {
 
         switch (ctx.situation()) {
             case FIRST_MEETING -> {
-                list.add("Мяу! Я Боря, твой пушистый спутник. Нажми R для команд или H для профиля!");
-                list.add("Привет! Я Боря — держусь рядом. Кликни ПКМ, если хочешь, чтобы я подождал.");
+                list.add("Мяу! Я Боря, твой пушистый спутник. Нажми R для команд или напиши мне в чат!");
+                list.add("Привет! Я Боря — держусь рядом. Можешь говорить со мной прямо в чате или через R.");
             }
             case RETURNING_HOME -> {
                 list.add(ctx.isNight() ? "Стемнело, бегу домой к тёплой кровати." : "Пора домой — переведу дух.");
@@ -128,6 +128,27 @@ public final class BoryaDialogueSystem {
             }
             case CHEST_TOOK_FOOD -> list.add("Взял немного припасов из сундука — рюкзак был пуст.");
             case TNT_PANIC -> list.add("ШИПИТ ДИНАМИТ! БЕГИИИИИ!");
+            case CURIOUS_INSPECT -> {
+                String what = ctx.detail() == null ? "" : ctx.detail();
+                switch (what) {
+                    case "flower" -> {
+                        list.add("Ой, цветочек! Пахнет вкусно...");
+                        list.add("Мрр, какая красивая травинка!");
+                    }
+                    case "crouch" -> {
+                        list.add("Что мы там под ногами разглядываем?");
+                        list.add("Мяу? Ты что-то уронил в траву?");
+                    }
+                    case "ore" -> {
+                        list.add("Смотри, там в камне что-то блестит!");
+                        list.add("Интересная жила... потрогать бы лапкой.");
+                    }
+                    default -> {
+                        list.add("Хм... любопытная штуковина.");
+                        list.add("Ого, дай-ка поближе рассмотрю!");
+                    }
+                }
+            }
         }
         return list;
     }
