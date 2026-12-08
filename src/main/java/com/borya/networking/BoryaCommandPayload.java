@@ -28,7 +28,10 @@ public record BoryaCommandPayload(
         REQUEST_SYNC,
         DIAGNOSTIC_MARK,
         WAKE_UP,
-        OPEN_INVENTORY
+        OPEN_INVENTORY,
+        SET_NAME,
+        SET_SKIN,
+        SET_DYE
     }
 
     public static final Type<BoryaCommandPayload> TYPE =

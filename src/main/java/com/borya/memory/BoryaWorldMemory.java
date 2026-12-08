@@ -37,7 +37,10 @@ public final class BoryaWorldMemory extends SavedData {
             List<ItemStack> inventoryItems,
             boolean pendingRevive,
             int livesUsed,
-            long reviveAtGameTime
+            long reviveAtGameTime,
+            String companionName,
+            String skinId,
+            int dyeColor
     ) {
         public static final Codec<OwnerBackup> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 BoryaMemory.CODEC.fieldOf("memory").forGetter(OwnerBackup::memory),
@@ -47,7 +50,10 @@ public final class BoryaWorldMemory extends SavedData {
                 ItemStack.CODEC.listOf().fieldOf("inventory").forGetter(OwnerBackup::inventoryItems),
                 Codec.BOOL.fieldOf("pendingRevive").forGetter(OwnerBackup::pendingRevive),
                 Codec.INT.fieldOf("livesUsed").forGetter(OwnerBackup::livesUsed),
-                Codec.LONG.fieldOf("reviveAtGameTime").forGetter(OwnerBackup::reviveAtGameTime)
+                Codec.LONG.fieldOf("reviveAtGameTime").forGetter(OwnerBackup::reviveAtGameTime),
+                Codec.STRING.optionalFieldOf("companionName", "Боря").forGetter(OwnerBackup::companionName),
+                Codec.STRING.optionalFieldOf("skinId", "borya").forGetter(OwnerBackup::skinId),
+                Codec.INT.optionalFieldOf("dyeColor", -1).forGetter(OwnerBackup::dyeColor)
         ).apply(instance, OwnerBackup::new));
     }
 
@@ -93,6 +99,10 @@ public final class BoryaWorldMemory extends SavedData {
         return this.archives.get(boryaUuid.toString());
     }
 
+    public boolean hasCompanionRecord(UUID ownerUuid) {
+        return this.ownerBackups.containsKey(ownerUuid.toString());
+    }
+
     public void saveOwnerBackup(UUID ownerUuid, BoryaEntity borya, boolean pendingRevive, int livesUsed, long reviveAtGameTime) {
         List<ItemStack> items = new ArrayList<>();
         for (int i = 0; i < borya.getBoryaInventory().getContainerSize(); i++) {
@@ -113,7 +123,10 @@ public final class BoryaWorldMemory extends SavedData {
                 items,
                 pendingRevive,
                 livesUsed,
-                reviveAtGameTime
+                reviveAtGameTime,
+                borya.getCompanionName(),
+                borya.getSkinId(),
+                borya.getDyeColor()
         ));
         this.setDirty();
     }
@@ -127,7 +140,8 @@ public final class BoryaWorldMemory extends SavedData {
         if (existing != null && existing.pendingRevive()) {
             this.ownerBackups.put(ownerUuid.toString(), new OwnerBackup(
                     existing.memory(), existing.learning(), existing.relationships(), existing.skills(),
-                    existing.inventoryItems(), false, existing.livesUsed(), 0L
+                    existing.inventoryItems(), false, existing.livesUsed(), 0L,
+                    existing.companionName(), existing.skinId(), existing.dyeColor()
             ));
             this.setDirty();
         }

@@ -4,11 +4,14 @@ import com.borya.BoryaMod;
 import com.borya.client.model.BoryaModel;
 import com.borya.client.renderer.BoryaRenderer;
 import com.borya.client.screen.BoryaCommandWheelScreen;
+import com.borya.client.screen.BoryaCustomizeScreen;
 import com.borya.client.screen.BoryaHubScreen;
 import com.borya.entity.BoryaEntity;
 import com.borya.entity.ModEntities;
 import com.borya.networking.BoryaCommandPayload;
 import com.borya.networking.BoryaSyncPayload;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import com.borya.networking.BoryaSubtitlePayload;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -66,11 +69,28 @@ public final class BoryaClientEvents {
     @SubscribeEvent
     public static void registerClientPayloads(RegisterClientPayloadHandlersEvent event) {
         event.register(BoryaSyncPayload.TYPE, (payload, context) ->
-                context.enqueueWork(() -> BoryaClientCache.update(payload)));
+                context.enqueueWork(() -> {
+                    BoryaClientCache.update(payload);
+                    if (payload.openCustomize()) {
+                        Minecraft mc = Minecraft.getInstance();
+                        if (mc.screen == null) {
+                            mc.setScreen(new BoryaCustomizeScreen(payload.entityId()));
+                        }
+                    }
+                }));
+        event.register(BoryaSubtitlePayload.TYPE, (payload, context) ->
+                context.enqueueWork(() ->
+                        BoryaSubtitleOverlay.pushLine(payload.speakerName(), payload.translationKey(), payload.arg(), payload.fallbackLine(), payload.accentRgb())));
+    }
+
+    @SubscribeEvent
+    public static void onRenderGui(RenderGuiEvent.Post event) {
+        BoryaSubtitleOverlay.render(event.getGuiGraphics());
     }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        BoryaSubtitleOverlay.tick();
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.screen != null) {
             return;
@@ -113,8 +133,15 @@ public final class BoryaClientEvents {
         if (mc.player == null || mc.level == null) {
             return null;
         }
-        return mc.level.getEntitiesOfClass(BoryaEntity.class, mc.player.getBoundingBox().inflate(64.0D))
-                .stream()
+        var nearby = mc.level.getEntitiesOfClass(BoryaEntity.class, mc.player.getBoundingBox().inflate(64.0D));
+        var own = nearby.stream()
+                .filter(b -> mc.player.getUUID().equals(b.getSyncedOwnerUuid()))
+                .min(Comparator.comparingDouble(b -> b.distanceToSqr(mc.player)));
+        if (own.isPresent()) {
+            return own.get();
+        }
+        return nearby.stream()
+                .filter(b -> b.getSyncedOwnerUuid() == null)
                 .min(Comparator.comparingDouble(b -> b.distanceToSqr(mc.player)))
                 .orElse(null);
     }

@@ -4,6 +4,7 @@ import com.borya.BoryaMod;
 import com.borya.ai.decision.GoalType;
 import com.borya.dialogue.DialogueContext;
 import com.borya.entity.BoryaEntity;
+import com.borya.memory.BoryaWorldMemory;
 import com.borya.skills.SkillNode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -26,6 +27,7 @@ public final class BoryaNetworking {
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToClient(BoryaSyncPayload.TYPE, BoryaSyncPayload.STREAM_CODEC);
+        registrar.playToClient(BoryaSubtitlePayload.TYPE, BoryaSubtitlePayload.STREAM_CODEC);
         registrar.playToServer(BoryaCommandPayload.TYPE, BoryaCommandPayload.STREAM_CODEC, BoryaNetworking::handleCommandOnServer);
     }
 
@@ -139,6 +141,39 @@ public final class BoryaNetworking {
             }
             case WAKE_UP -> borya.wakeUp();
             case OPEN_INVENTORY -> borya.openBackpackMenu(player);
+            case SET_NAME -> {
+                borya.setCompanionName(payload.argument());
+                borya.triggerHappyJump();
+                BoryaWorldMemory wm = BoryaWorldMemory.get(level);
+                if (borya.getOwnerUuid() != null) {
+                    int lives = wm.getOwnerBackup(borya.getOwnerUuid())
+                            .map(BoryaWorldMemory.OwnerBackup::livesUsed).orElse(0);
+                    wm.saveOwnerBackup(borya.getOwnerUuid(), borya, false, lives, 0L);
+                }
+                player.displayClientMessage(Component.literal("§aИмя питомца: §e" + borya.getCompanionName()), true);
+            }
+            case SET_SKIN -> {
+                borya.setSkinId(payload.argument());
+                if (!"borya".equals(borya.getSkinId())) {
+                    borya.setDyeColor(-1);
+                }
+                borya.triggerHappyJump();
+                BoryaWorldMemory wm = BoryaWorldMemory.get(level);
+                if (borya.getOwnerUuid() != null) {
+                    int lives = wm.getOwnerBackup(borya.getOwnerUuid())
+                            .map(BoryaWorldMemory.OwnerBackup::livesUsed).orElse(0);
+                    wm.saveOwnerBackup(borya.getOwnerUuid(), borya, false, lives, 0L);
+                }
+            }
+            case SET_DYE -> {
+                try {
+                    int dyeId = Integer.parseInt(payload.argument());
+                    if (dyeId >= -1 && dyeId < 16) {
+                        borya.applyDyeEffect(level, dyeId);
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
             case REQUEST_SYNC -> {
             }
         }

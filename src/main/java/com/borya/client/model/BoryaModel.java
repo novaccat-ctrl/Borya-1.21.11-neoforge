@@ -22,6 +22,8 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
 
     private final ModelPart earLeft;
     private final ModelPart earRight;
+    private final ModelPart leftEyeBg;
+    private final ModelPart rightEyeBg;
     private final ModelPart leftPupil;
     private final ModelPart rightPupil;
     private final ModelPart leftTopLid;
@@ -37,6 +39,8 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
         ModelPart body = root.getChild("body");
         this.earLeft = head.getChild("ear_left");
         this.earRight = head.getChild("ear_right");
+        this.leftEyeBg = head.getChild("left_eye_bg");
+        this.rightEyeBg = head.getChild("right_eye_bg");
         this.leftPupil = head.getChild("left_pupil");
         this.rightPupil = head.getChild("right_pupil");
         this.leftTopLid = head.getChild("left_top_lid");
@@ -64,7 +68,6 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
                 PartPose.offset(-2.4F, -8.0F, 0.0F)
         );
 
-        // Огромные выразительные кошачьи глаза (3.3 x 3.4)
         head.addOrReplaceChild(
                 "left_eye_bg",
                 CubeListBuilder.create().texOffs(0, 42).addBox(0.45F, -5.3F, -4.08F, 3.3F, 3.4F, 0.2F),
@@ -125,9 +128,6 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
 
     @Override
     public void setupAnim(BoryaRenderState state) {
-        super.setupAnim(state);
-
-        // Явный сброс смещений, чтобы позы не залипали между кадрами
         this.head.y = 0.0F;
         this.body.y = 0.0F;
         this.rightArm.y = 2.0F;
@@ -138,7 +138,8 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
         this.leftArm.zRot = 0.0F;
         this.head.zRot = 0.0F;
 
-        // Поза сидения на земле (когда ждёт или отдыхает)
+        super.setupAnim(state);
+
         if (state.sittingPose && !state.sleepingOnBed) {
             this.head.y = 6.0F;
             this.body.y = 6.0F;
@@ -154,7 +155,6 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
             this.leftLeg.yRot = -0.24F;
         }
 
-        // Радостное подпрыгивание и взмах лапками
         if (state.happyJump && !state.sleepingOnBed) {
             float wave = (float) Math.sin(state.ageInTicks * 0.55F);
             this.rightArm.xRot = -2.2F + wave * 0.35F;
@@ -169,7 +169,76 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
             this.head.zRot += state.headTilt * 0.4F;
         }
 
-        // Гибкий хвост
+        // Для скинов формата игрока (HumanPlayerMobs) скрываем кошачьи оверлеи, чтобы не было артефактов UV
+        boolean isCustomPlayerSkin = state.skinId != null && state.skinId.startsWith("custom:");
+        this.earLeft.visible = !isCustomPlayerSkin;
+        this.earRight.visible = !isCustomPlayerSkin;
+        this.leftEyeBg.visible = !isCustomPlayerSkin;
+        this.rightEyeBg.visible = !isCustomPlayerSkin;
+        this.tail.visible = !isCustomPlayerSkin;
+
+        if (isCustomPlayerSkin) {
+            this.leftPupil.visible = false;
+            this.rightPupil.visible = false;
+            this.leftTopLid.visible = false;
+            this.rightTopLid.visible = false;
+            this.leftBotLid.visible = false;
+            this.rightBotLid.visible = false;
+            this.tailTip.visible = false;
+            return;
+        }
+
+        // Форма ушек и хвостика под встроенный вид животного
+        String skin = state.skinId == null ? "borya" : state.skinId;
+        this.earLeft.x = 2.4F;
+        this.earRight.x = -2.4F;
+        this.earLeft.y = -8.0F;
+        this.earRight.y = -8.0F;
+        this.earLeft.xScale = 1.0F;
+        this.earRight.xScale = 1.0F;
+        this.earLeft.yScale = 1.0F;
+        this.earRight.yScale = 1.0F;
+        this.tail.xScale = 1.0F;
+        this.tail.yScale = 1.0F;
+        this.tail.zScale = 1.0F;
+        this.tailTip.visible = true;
+
+        switch (skin) {
+            case "rabbit" -> {
+                this.earLeft.yScale = 2.05F;
+                this.earRight.yScale = 2.05F;
+                this.earLeft.xScale = 0.80F;
+                this.earRight.xScale = 0.80F;
+                this.tail.zScale = 0.50F;
+                this.tailTip.visible = false;
+            }
+            case "panda", "sheep" -> {
+                this.earLeft.x = 3.1F;
+                this.earRight.x = -3.1F;
+                this.earLeft.y = -7.2F;
+                this.earRight.y = -7.2F;
+                this.earLeft.yScale = 0.82F;
+                this.earRight.yScale = 0.82F;
+                this.tail.zScale = 0.50F;
+                this.tailTip.visible = false;
+            }
+            case "cow" -> {
+                this.earLeft.x = 2.8F;
+                this.earRight.x = -2.8F;
+                this.earLeft.xScale = 0.65F;
+                this.earRight.xScale = 0.65F;
+                this.earLeft.yScale = 1.15F;
+                this.earRight.yScale = 1.15F;
+            }
+            case "fox", "wolf" -> {
+                this.tail.xScale = 1.25F;
+                this.tail.yScale = 1.25F;
+            }
+            default -> {
+            }
+        }
+
+        // Хвост
         float wave1 = (float) Math.sin(state.ageInTicks * 0.15F);
         float wave2 = (float) Math.sin(state.ageInTicks * 0.15F - 0.9F);
         float amp = (state.moodCode == 1 || state.happyJump) ? 0.52F : (state.curiousInspect ? 0.32F : 0.20F);
@@ -203,7 +272,7 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
         this.leftPupil.yScale = pupilScaleY;
         this.rightPupil.yScale = pupilScaleY;
 
-        // Верхние и нижние веки
+        // Веки
         float topRatio = state.sleepingOnBed ? 1.0F : state.blinkProgress;
         float botRatio = 0.0F;
         float browAngle = 0.0F;

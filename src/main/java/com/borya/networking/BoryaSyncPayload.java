@@ -44,7 +44,11 @@ public record BoryaSyncPayload(
         boolean hasPickaxe,
         boolean hasAxe,
         boolean hasWeapon,
-        boolean hasFood
+        boolean hasFood,
+        String companionName,
+        String skinId,
+        int dyeColor,
+        boolean openCustomize
 ) implements CustomPacketPayload {
 
     public static final Type<BoryaSyncPayload> TYPE =
@@ -61,6 +65,10 @@ public record BoryaSyncPayload(
     }
 
     public static BoryaSyncPayload fromEntity(BoryaEntity borya) {
+        return fromEntity(borya, false);
+    }
+
+    public static BoryaSyncPayload fromEntity(BoryaEntity borya, boolean openCustomize) {
         List<String> mems = new ArrayList<>();
         for (MemoryEntry e : borya.getMemory().getRecentEpisodes(12)) {
             mems.add(e.summary() + " [" + e.x() + "," + e.y() + "," + e.z() + "]");
@@ -105,7 +113,11 @@ public record BoryaSyncPayload(
                 inv.hasPickaxe(),
                 inv.hasAxe(),
                 inv.hasWeapon(),
-                inv.findBestFoodSlot(borya.getLearning()) >= 0
+                inv.findBestFoodSlot(borya.getLearning()) >= 0,
+                borya.getCompanionName(),
+                borya.getSkinId(),
+                borya.getDyeColor(),
+                openCustomize
         );
     }
 
@@ -141,6 +153,10 @@ public record BoryaSyncPayload(
         buf.writeBoolean(p.hasAxe);
         buf.writeBoolean(p.hasWeapon);
         buf.writeBoolean(p.hasFood);
+        buf.writeUtf(p.companionName);
+        buf.writeUtf(p.skinId);
+        buf.writeVarInt(p.dyeColor);
+        buf.writeBoolean(p.openCustomize);
     }
 
     private static BoryaSyncPayload decode(FriendlyByteBuf buf) {
@@ -175,6 +191,10 @@ public record BoryaSyncPayload(
                 buf.readBoolean(),
                 buf.readBoolean(),
                 buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readUtf(),
+                buf.readUtf(),
+                buf.readVarInt(),
                 buf.readBoolean()
         );
     }

@@ -9,6 +9,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Animal;
@@ -190,7 +192,7 @@ public final class PerceptionSystem {
                             || state.is(BlockTags.COPPER_ORES)) && dSq < bestOreSq) {
                         bestOreSq = dSq;
                         nearestOre = cursor.immutable();
-                    } else if (state.is(BlockTags.LOGS) && dSq < bestLogSq) {
+                    } else if (state.is(BlockTags.LOGS) && dSq < bestLogSq && isNaturalTreeBase(level, cursor)) {
                         bestLogSq = dSq;
                         nearestLog = cursor.immutable();
                     } else if (state.is(BlockTags.FLOWERS) && dSq <= 36.0D && dSq < bestFlowerSq) {
@@ -294,5 +296,77 @@ public final class PerceptionSystem {
                 inv.isAlmostFull(),
                 risk
         );
+    }
+
+    public static boolean isNaturalTreeBase(Level level, BlockPos logPos) {
+        if (!level.getBlockState(logPos).is(BlockTags.LOGS)) {
+            return false;
+        }
+        BlockPos base = logPos;
+        for (int i = 0; i < 6 && level.getBlockState(base.below()).is(BlockTags.LOGS); i++) {
+            base = base.below();
+        }
+        BlockState ground = level.getBlockState(base.below());
+        boolean naturalGround = ground.is(BlockTags.DIRT)
+                || ground.is(Blocks.GRASS_BLOCK)
+                || ground.is(Blocks.MOSS_BLOCK)
+                || ground.is(Blocks.PODZOL)
+                || ground.is(Blocks.MYCELIUM)
+                || ground.is(Blocks.MUD);
+        return naturalGround && isSafeNaturalLog(level, base);
+    }
+
+    public static boolean isSafeNaturalLog(Level level, BlockPos logPos) {
+        if (!level.getBlockState(logPos).is(BlockTags.LOGS)) {
+            return false;
+        }
+        boolean hasNaturalLeaves = false;
+        for (int dy = 1; dy <= 10; dy++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockState s = level.getBlockState(logPos.offset(dx, dy, dz));
+                    if (s.is(BlockTags.LEAVES)) {
+                        if (!(s.getBlock() instanceof LeavesBlock) || !s.getValue(LeavesBlock.PERSISTENT)) {
+                            hasNaturalLeaves = true;
+                        }
+                    }
+                }
+            }
+        }
+        if (!hasNaturalLeaves) {
+            return false;
+        }
+        for (int dy = -1; dy <= 5; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dz == 0) continue;
+                    BlockState adj = level.getBlockState(logPos.offset(dx, dy, dz));
+                    if (isBuildingBlock(adj)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean isBuildingBlock(BlockState state) {
+        return state.is(BlockTags.PLANKS)
+                || state.is(BlockTags.FENCES)
+                || state.is(BlockTags.FENCE_GATES)
+                || state.is(BlockTags.DOORS)
+                || state.is(BlockTags.BEDS)
+                || state.is(BlockTags.WOODEN_STAIRS)
+                || state.is(BlockTags.WOODEN_SLABS)
+                || state.is(BlockTags.STONE_BRICKS)
+                || state.is(Blocks.COBBLESTONE)
+                || state.is(Blocks.GLASS)
+                || state.is(Blocks.GLASS_PANE)
+                || state.is(Blocks.CHEST)
+                || state.is(Blocks.FURNACE)
+                || state.is(Blocks.CRAFTING_TABLE)
+                || state.is(Blocks.TORCH)
+                || state.is(Blocks.WALL_TORCH)
+                || state.is(Blocks.LANTERN);
     }
 }

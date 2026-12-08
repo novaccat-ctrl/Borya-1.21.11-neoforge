@@ -72,6 +72,14 @@ public final class BoryaBrain {
         IMPOSSIBLE
     }
 
+    private enum SocialPlayMode {
+        NONE,
+        MEET,
+        TAG,
+        HIDE,
+        DANCE
+    }
+
     private final BoryaEntity borya;
     private final PerceptionSystem perception = new PerceptionSystem();
     private final BoryaNavigation navigation;
@@ -104,6 +112,11 @@ public final class BoryaBrain {
     private int overheadOreCooldown;
     private int furnaceTendCooldown;
     private int animalCareCooldown;
+    private SocialPlayMode socialPlayMode = SocialPlayMode.NONE;
+    private int socialPlayTicks;
+    private int socialPlayCooldown;
+    private int socialPlayPartnerId = -1;
+    private boolean socialPlayRoleA;
     private boolean ownerWasInOtherDim;
     private int logsChoppedInPlan;
     private float breakProgress;
@@ -145,6 +158,7 @@ public final class BoryaBrain {
         if (this.overheadOreCooldown > 0) this.overheadOreCooldown--;
         if (this.furnaceTendCooldown > 0) this.furnaceTendCooldown--;
         if (this.animalCareCooldown > 0) this.animalCareCooldown--;
+        if (this.socialPlayCooldown > 0) this.socialPlayCooldown--;
 
         if (this.borya.tickCount % 5 == 0) {
             updateEyeTracking(snap);
@@ -242,6 +256,10 @@ public final class BoryaBrain {
         updateSittingPose(snap);
 
         if (handleCuriousInspection(snap)) {
+            return;
+        }
+
+        if (handleSocialPlay(level, snap)) {
             return;
         }
 
@@ -1173,7 +1191,7 @@ public final class BoryaBrain {
         BlockPos targetLog = null;
         for (int dy = 0; dy <= 4; dy++) {
             BlockPos p = basePos.above(dy);
-            if (level.getBlockState(p).is(BlockTags.LOGS)) {
+            if (level.getBlockState(p).is(BlockTags.LOGS) && PerceptionSystem.isSafeNaturalLog(level, p)) {
                 targetLog = p;
                 break;
             }
@@ -1833,6 +1851,7 @@ public final class BoryaBrain {
     }
 
     public void requestGoal(@Nullable GoalType goal) {
+        stopSocialPlay();
         this.playerRequestedGoal = goal;
         this.activePlan = null;
         this.exploreTarget = null;
@@ -1847,6 +1866,7 @@ public final class BoryaBrain {
     }
 
     public void resetStuckState() {
+        stopSocialPlay();
         this.navigation.reset();
         this.activePlan = null;
         this.exploreTarget = null;
@@ -1880,6 +1900,181 @@ public final class BoryaBrain {
 
     public boolean isReadyToSleep() {
         return this.currentState == BoryaState.SLEEPING || this.currentState == BoryaState.RESTING;
+    }
+
+
+    public void joinSocialPlay(SocialPlayMode mode, int partnerId, boolean roleA) {
+        if (this.borya.isWaiting() || this.borya.isUnconscious() || this.borya.isSleepingOnBed()) {
+            return;
+        }
+        this.socialPlayMode = mode;
+        this.socialPlayPartnerId = partnerId;
+        this.socialPlayRoleA = roleA;
+        this.socialPlayTicks = switch (mode) {
+            case MEET -> 90;
+            case TAG -> 180;
+            case HIDE -> 160;
+            case DANCE -> 140;
+            default -> 0;
+        };
+        this.borya.setSittingPose(false);
+        this.borya.setCuriousCrouching(false);
+    }
+
+    private void stopSocialPlay() {
+        if (this.socialPlayMode != SocialPlayMode.NONE) {
+            this.socialPlayMode = SocialPlayMode.NONE;
+            this.socialPlayTicks = 0;
+            this.socialPlayPartnerId = -1;
+            this.borya.setHappyJumping(false);
+            this.borya.setCuriousCrouching(false);
+        }
+    }
+
+    private boolean handleSocialPlay(ServerLevel level, WorldSnapshot snap) {
+        boolean blocked = this.borya.isWaiting() || this.borya.isSleepingOnBed() || this.borya.isUnconscious()
+                || this.playerRequestedGoal != null
+                || snap.hostileCount() > 0 || snap.dangerExplosiveOrBeeNearby()
+                || this.borya.getNeeds().get(NeedType.HUNGER) < 35.0D
+                || this.borya.getNeeds().get(NeedType.FATIGUE) > 75.0D;
+
+        if (blocked) {
+            stopSocialPlay();
+            return false;
+        }
+
+        if (this.socialPlayMode != SocialPlayMode.NONE) {
+            var entity = level.getEntity(this.socialPlayPartnerId);
+            if (!(entity instanceof BoryaEntity partner) || !partner.isAlive() || partner.isUnconscious() || partner.isSleepingOnBed()) {
+                stopSocialPlay();
+                return false;
+            }
+            this.socialPlayTicks--;
+            if (this.socialPlayTicks <= 0) {
+                this.borya.getSkills().grantXp(SkillBranch.FRIENDSHIP, 8);
+                this.borya.getNeeds().add(NeedType.SOCIAL, 22.0D);
+                this.socialPlayCooldown = 500;
+                stopSocialPlay();
+                return false;
+            }
+
+            double distSq = this.borya.distanceToSqr(partner);
+            this.borya.setMoodCode(1);
+
+            switch (this.socialPlayMode) {
+                case MEET -> {
+                    this.borya.getLookControl().setLookAt(partner, 30.0F, 30.0F);
+                    if (distSq > 5.0D) {
+                        this.navigation.moveTo(partner.blockPosition(), 1.08D, 4.0D, 2, this.borya.getLearning());
+                    } else {
+                        this.navigation.reset();
+                        if (this.socialPlayTicks % 20 == 0) {
+                            this.borya.spawnMoodParticles(level, ParticleTypes.HEART, 3);
+                            level.playSound(null, this.borya.getX(), this.borya.getY(), this.borya.getZ(),
+                                    SoundEvents.CAT_PURR, this.borya.getSoundSource(), 0.75F, 1.15F);
+                        }
+                    }
+                }
+                case TAG -> {
+                    if (this.socialPlayRoleA) {
+                        this.navigation.moveTo(partner.blockPosition(), 1.28D, 2.2D, 2, this.borya.getLearning());
+                        if (distSq < 3.2D && this.socialPlayTicks % 15 == 0) {
+                            this.socialPlayRoleA = false;
+                            partner.getBoryaBrain().socialPlayRoleA = true;
+                            this.borya.triggerHappyJump();
+                            this.borya.spawnMoodParticles(level, ParticleTypes.HEART, 4);
+                        }
+                    } else {
+                        int dx = Integer.compare(this.borya.getBlockX(), partner.getBlockX());
+                        int dz = Integer.compare(this.borya.getBlockZ(), partner.getBlockZ());
+                        if (dx == 0 && dz == 0) dx = 1;
+                        BlockPos runPos = this.borya.blockPosition().offset(dx * 6, 0, dz * 6);
+                        this.navigation.moveTo(runPos, 1.28D, 2.0D, 2, this.borya.getLearning());
+                    }
+                }
+                case HIDE -> {
+                    if (this.socialPlayRoleA) {
+                        if (this.socialPlayTicks > 100) {
+                            this.navigation.reset();
+                            this.borya.setCuriousCrouching(true);
+                        } else {
+                            this.borya.setCuriousCrouching(false);
+                            this.navigation.moveTo(partner.blockPosition(), 1.18D, 2.5D, 3, this.borya.getLearning());
+                            if (distSq < 6.0D) {
+                                this.borya.triggerHappyJump();
+                                this.borya.spawnMoodParticles(level, ParticleTypes.HEART, 5);
+                                this.socialPlayTicks = Math.min(this.socialPlayTicks, 15);
+                            }
+                        }
+                    } else {
+                        if (this.socialPlayTicks > 105) {
+                            int dx = Integer.compare(this.borya.getBlockX(), partner.getBlockX());
+                            int dz = Integer.compare(this.borya.getBlockZ(), partner.getBlockZ());
+                            if (dx == 0 && dz == 0) dz = 1;
+                            BlockPos hidePos = this.borya.blockPosition().offset(dx * 7, 0, dz * 7);
+                            this.navigation.moveTo(hidePos, 1.25D, 2.5D, 2, this.borya.getLearning());
+                        } else {
+                            this.navigation.reset();
+                            this.borya.setCuriousCrouching(true);
+                        }
+                    }
+                }
+                case DANCE -> {
+                    this.borya.getLookControl().setLookAt(partner, 30.0F, 30.0F);
+                    if (distSq > 7.0D) {
+                        this.navigation.moveTo(partner.blockPosition(), 1.08D, 5.0D, 2, this.borya.getLearning());
+                    } else {
+                        this.navigation.reset();
+                        this.borya.setHappyJumping(true);
+                        if (this.borya.onGround() && this.socialPlayTicks % 14 == 0) {
+                            this.borya.getJumpControl().jump();
+                            level.sendParticles(ParticleTypes.NOTE, this.borya.getX(), this.borya.getY() + 2.1D,
+                                    this.borya.getZ(), 2, 0.25D, 0.1D, 0.25D, 0.5D);
+                            level.playSound(null, this.borya.getX(), this.borya.getY(), this.borya.getZ(),
+                                    SoundEvents.CAT_PURR, this.borya.getSoundSource(), 0.7F, 1.25F);
+                        }
+                    }
+                }
+                default -> {
+                }
+            }
+            return true;
+        }
+
+        boolean free = this.currentState == BoryaState.IDLE
+                || this.currentState == BoryaState.EXPLORING
+                || (this.currentState == BoryaState.FOLLOWING && snap.distanceToOwner() <= 10.0D);
+        if (!free || this.socialPlayCooldown > 0 || this.borya.tickCount % 40 != 0) {
+            return false;
+        }
+
+        BoryaEntity partner = level.getEntitiesOfClass(BoryaEntity.class, this.borya.getBoundingBox().inflate(14.0D),
+                        other -> other != this.borya && other.isAlive() && !other.isUnconscious()
+                                && !other.isSleepingOnBed() && !other.isWaiting()
+                                && other.getBoryaBrain().socialPlayMode == SocialPlayMode.NONE
+                                && other.getBoryaBrain().socialPlayCooldown <= 0)
+                .stream()
+                .min(Comparator.comparingDouble(o -> o.distanceToSqr(this.borya)))
+                .orElse(null);
+
+        if (partner != null && this.borya.getId() < partner.getId() && this.borya.getRandom().nextFloat() < 0.35F) {
+            SocialPlayMode[] modes = {SocialPlayMode.MEET, SocialPlayMode.TAG, SocialPlayMode.HIDE, SocialPlayMode.DANCE};
+            SocialPlayMode chosen = modes[this.borya.getRandom().nextInt(modes.length)];
+            joinSocialPlay(chosen, partner.getId(), true);
+            partner.getBoryaBrain().joinSocialPlay(chosen, this.borya.getId(), false);
+
+            DialogueContext.Situation sit = switch (chosen) {
+                case MEET -> DialogueContext.Situation.PET_MEET_FRIEND;
+                case TAG -> DialogueContext.Situation.PET_PLAY_TAG;
+                case HIDE -> DialogueContext.Situation.PET_PLAY_HIDE;
+                case DANCE -> DialogueContext.Situation.PET_PLAY_DANCE;
+                default -> DialogueContext.Situation.PET_MEET_FRIEND;
+            };
+            sayTracked(level, sit, partner.getCompanionName());
+            partner.getBoryaBrain().sayTracked(level, sit, this.borya.getCompanionName());
+            return true;
+        }
+        return false;
     }
 
     public String computeNeededHint() {

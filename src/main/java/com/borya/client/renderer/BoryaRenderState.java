@@ -12,4 +12,7 @@ public class BoryaRenderState extends HumanoidRenderState {
     public float headTilt;
     public float eyeLookX;
     public float eyeLookY;
+    public String skinId = "borya";
+    public int dyeColor = -1;
+    public int dyeSpinTicks = 0;
 }

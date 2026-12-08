@@ -9,6 +9,9 @@ import com.borya.entity.BoryaEntity;
 import com.borya.entity.ModAttachments;
 import com.borya.entity.ModEntities;
 import com.borya.memory.BoryaWorldMemory;
+import net.neoforged.neoforge.network.PacketDistributor;
+import com.borya.networking.BoryaSyncPayload;
+import com.borya.ai.PerceptionSystem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -59,14 +62,26 @@ public final class BoryaWorldEvents {
         }
 
         ServerLevel overworld = playerLevel.getServer().overworld();
-        if (Boolean.TRUE.equals(overworld.getData(ModAttachments.BORYA_WORLD_SPAWNED))) {
+        BoryaWorldMemory wm = BoryaWorldMemory.get(overworld);
+
+        boolean hasAliveInWorld = false;
+        for (ServerLevel lvl : playerLevel.getServer().getAllLevels()) {
+            for (var e : lvl.getAllEntities()) {
+                if (e instanceof BoryaEntity b && b.isAlive() && player.getUUID().equals(b.getOwnerUuid())) {
+                    hasAliveInWorld = true;
+                    break;
+                }
+            }
+            if (hasAliveInWorld) break;
+        }
+        if (hasAliveInWorld || wm.hasCompanionRecord(player.getUUID())) {
             return;
         }
 
         BlockPos spawnPos = findSafeSpawnPosNear(playerLevel, player.blockPosition());
         BoryaEntity borya = ModEntities.BORYA.get().create(playerLevel, EntitySpawnReason.EVENT);
         if (borya == null) {
-            BoryaMod.LOGGER.warn("Failed to create BoryaEntity during first world join.");
+            BoryaMod.LOGGER.warn("Failed to create BoryaEntity during first player join.");
             return;
         }
 
@@ -78,6 +93,7 @@ public final class BoryaWorldEvents {
                 0.0F
         );
         borya.setOwnerUuid(player.getUUID());
+        borya.setCompanionName("Боря");
         borya.setFollowing(true);
         borya.finalizeSpawn(
                 playerLevel,
@@ -88,7 +104,9 @@ public final class BoryaWorldEvents {
 
         if (playerLevel.addFreshEntity(borya)) {
             overworld.setData(ModAttachments.BORYA_WORLD_SPAWNED, true);
+            wm.saveOwnerBackup(player.getUUID(), borya, false, 0, 0L);
             borya.say(DialogueContext.Situation.FIRST_MEETING, "");
+            PacketDistributor.sendToPlayer(player, BoryaSyncPayload.fromEntity(borya, true));
         }
     }
 
@@ -203,7 +221,7 @@ public final class BoryaWorldEvents {
                     }));
             return;
         }
-        if (!event.getState().is(BlockTags.LOGS)) {
+        if (!event.getState().is(BlockTags.LOGS) || !PerceptionSystem.isNaturalTreeBase(level, event.getPos())) {
             return;
         }
         level.getEntitiesOfClass(BoryaEntity.class, player.getBoundingBox().inflate(20.0D),

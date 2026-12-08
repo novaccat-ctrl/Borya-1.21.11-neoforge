@@ -54,6 +54,10 @@ public record DialogueContext(
         LONG_ABSENCE_GREETING,
         BURROW_HIDE,
         SHARED_FOOD_WITH_OWNER,
-        HUNTED_FOR_FOOD
+        HUNTED_FOR_FOOD,
+        PET_MEET_FRIEND,
+        PET_PLAY_TAG,
+        PET_PLAY_HIDE,
+        PET_PLAY_DANCE
     }
 }

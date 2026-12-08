@@ -10,6 +10,8 @@ import com.borya.memory.BoryaMemory;
 import com.borya.memory.BoryaWorldMemory;
 import com.borya.needs.BoryaNeeds;
 import com.borya.needs.NeedType;
+import net.neoforged.neoforge.network.PacketDistributor;
+import com.borya.networking.BoryaSubtitlePayload;
 import com.borya.relationships.BoryaRelationships;
 import com.borya.skills.BoryaSkills;
 import net.minecraft.core.BlockPos;
@@ -49,6 +51,7 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -82,8 +85,21 @@ public class BoryaEntity extends PathfinderMob {
             SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> DATA_EYE_LOOK_Y =
             SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<String> DATA_COMPANION_NAME =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> DATA_SKIN_ID =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> DATA_DYE_COLOR =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_DYE_SPIN =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<String> DATA_OWNER_STR =
+            SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.STRING);
 
     private static final String TAG_FOLLOWING = "borya_following";
+    private static final String TAG_COMPANION_NAME = "borya_name";
+    private static final String TAG_SKIN_ID = "borya_skin";
+    private static final String TAG_DYE_COLOR = "borya_dye";
     private static final String TAG_WAITING = "borya_waiting";
     private static final String TAG_UNCONSCIOUS = "borya_unconscious";
     private static final String TAG_OWNER = "borya_owner";
@@ -133,6 +149,11 @@ public class BoryaEntity extends PathfinderMob {
         builder.define(DATA_HEAD_TILT, 0.0F);
         builder.define(DATA_EYE_LOOK_X, 0.0F);
         builder.define(DATA_EYE_LOOK_Y, 0.0F);
+        builder.define(DATA_COMPANION_NAME, "Боря");
+        builder.define(DATA_SKIN_ID, "borya");
+        builder.define(DATA_DYE_COLOR, -1);
+        builder.define(DATA_DYE_SPIN, 0);
+        builder.define(DATA_OWNER_STR, "");
     }
 
     @Override
@@ -142,6 +163,14 @@ public class BoryaEntity extends PathfinderMob {
         this.goalSelector.addGoal(2, new BoryaAutonomousGoal(this));
         this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (!this.level().isClientSide() && getDyeSpinTicks() > 0) {
+            setDyeSpinTicks(getDyeSpinTicks() - 1);
+        }
     }
 
     @Override
@@ -175,6 +204,31 @@ public class BoryaEntity extends PathfinderMob {
 
         ItemStack held = player.getItemInHand(hand);
         if (!held.isEmpty()) {
+            if (held.getItem() instanceof DyeItem dyeItem && this.level() instanceof ServerLevel sl) {
+                int dyeId = dyeItem.getDyeColor().getId();
+                if (!player.getAbilities().instabuild) {
+                    held.shrink(1);
+                }
+                applyDyeEffect(sl, dyeId);
+                player.displayClientMessage(Component.literal("§b[" + getCompanionName() + "]§r Мурр! Как тебе мой новый окрас?"), true);
+                return InteractionResult.CONSUME;
+            }
+            if (held.is(Items.NAME_TAG) && held.has(DataComponents.CUSTOM_NAME)) {
+                String nextName = held.getHoverName().getString();
+                if (!player.getAbilities().instabuild) {
+                    held.shrink(1);
+                }
+                setCompanionName(nextName);
+                triggerHappyJump();
+                if (this.level() instanceof ServerLevel sl && this.ownerUuid != null) {
+                    int lives = BoryaWorldMemory.get(sl).getOwnerBackup(this.ownerUuid)
+                            .map(BoryaWorldMemory.OwnerBackup::livesUsed).orElse(0);
+                    BoryaWorldMemory.get(sl).saveOwnerBackup(this.ownerUuid, this, false, lives, 0L);
+                }
+                player.displayClientMessage(Component.literal("§aТеперь меня зовут §e" + getCompanionName() + "§a!"), true);
+                return InteractionResult.CONSUME;
+            }
+
             ItemStack gift = held.copyWithCount(1);
             ItemStack rem = this.boryaInventory.addItem(gift);
             if (rem.isEmpty()) {
@@ -270,13 +324,16 @@ public class BoryaEntity extends PathfinderMob {
             Player owner = getOwner();
             if (owner != null) {
                 owner.displayClientMessage(Component.literal(
-                        "§c[Боря]§r Мяу!.. Я погиб, но у котов много жизней — вернусь через 10 сек (или /borya revive)!"
+                        "§c[" + getCompanionName() + "]§r Мяу!.. Я погиб, но у котов много жизней — вернусь через 10 сек (или /borya revive)!"
                 ), false);
             }
         }
     }
 
     public void restoreFromBackup(BoryaWorldMemory.OwnerBackup backup) {
+        setCompanionName(backup.companionName());
+        setSkinId(backup.skinId());
+        setDyeColor(backup.dyeColor());
         this.memory.copyFrom(backup.memory());
         this.learning.copyFrom(backup.learning());
         this.relationships.copyFrom(backup.relationships());
@@ -379,16 +436,24 @@ public class BoryaEntity extends PathfinderMob {
                 this.relationships.getTier(),
                 detail
         );
-        String line = this.dialogueSystem.generateLine(ctx);
+        var dlgRes = this.dialogueSystem.generateLineWithKey(ctx);
+        String line = dlgRes.fallbackRu();
         this.lastDialogue = line;
         this.lastDialogueTick = now;
 
         SoundEvent catSound = pickCatSound(situation);
         serverLevel.playSound(null, getX(), getY(), getZ(), catSound, getSoundSource(), 0.72F, 0.95F + this.random.nextFloat() * 0.25F);
 
+        int accent = pickSubtitleAccentRgb();
+        BoryaSubtitlePayload subPacket = new BoryaSubtitlePayload(getCompanionName(), dlgRes.key(), dlgRes.arg(), line, accent);
+        for (ServerPlayer nearby : serverLevel.players()) {
+            if (nearby.distanceToSqr(this) <= 1024.0D) {
+                PacketDistributor.sendToPlayer(nearby, subPacket);
+            }
+        }
+
         Player owner = getOwner();
         if (owner != null && owner.level() == serverLevel && owner.distanceToSqr(this) <= 2500.0D) {
-            owner.displayClientMessage(Component.literal("§e" + line), true);
             boolean chatEcho = urgent
                     || situation == DialogueContext.Situation.CHEST_TOOK_FOOD
                     || situation == DialogueContext.Situation.HOUSE_PROGRESS
@@ -398,9 +463,32 @@ public class BoryaEntity extends PathfinderMob {
                     || situation == DialogueContext.Situation.PORTAL_WELCOME_BACK
                     || situation == DialogueContext.Situation.LONG_ABSENCE_GREETING;
             if (chatEcho) {
-                owner.displayClientMessage(Component.literal("§b[Боря]§r " + line), false);
+                Component localized = dlgRes.arg().isEmpty()
+                        ? Component.translatable(dlgRes.key())
+                        : Component.translatable(dlgRes.key(), dlgRes.arg());
+                owner.displayClientMessage(Component.literal("§b[" + getCompanionName() + "]§r ").append(localized), false);
             }
         }
+    }
+
+    private int pickSubtitleAccentRgb() {
+        return switch (getDyeColor()) {
+            case 0 -> 0xFFF2F4F8;
+            case 1 -> 0xFFFFAA44;
+            case 2 -> 0xFFE87CE8;
+            case 3 -> 0xFF7CE8FF;
+            case 4 -> 0xFFFFE666;
+            case 5 -> 0xFF9AF05A;
+            case 6 -> 0xFFFF9EC4;
+            case 7, 8 -> 0xFFC2C8D4;
+            case 9 -> 0xFF4CD6E0;
+            case 10 -> 0xFFC07CFF;
+            case 11 -> 0xFF7298FF;
+            case 12 -> 0xFFD49A6A;
+            case 13 -> 0xFF78C864;
+            case 14 -> 0xFFFF7272;
+            default -> 0xFFF7D87A;
+        };
     }
 
     private static SoundEvent pickCatSound(DialogueContext.Situation situation) {
@@ -535,16 +623,19 @@ public class BoryaEntity extends PathfinderMob {
         this.setFollowing(input.getBooleanOr(TAG_FOLLOWING, true));
         this.setWaiting(input.getBooleanOr(TAG_WAITING, false));
         this.setUnconscious(input.getBooleanOr(TAG_UNCONSCIOUS, false));
+        this.setCompanionName(input.getStringOr(TAG_COMPANION_NAME, "Боря"));
+        this.setSkinId(input.getStringOr(TAG_SKIN_ID, "borya"));
+        this.setDyeColor(input.getIntOr(TAG_DYE_COLOR, -1));
 
         String rawOwner = input.getStringOr(TAG_OWNER, "");
         if (!rawOwner.isEmpty()) {
             try {
-                this.ownerUuid = UUID.fromString(rawOwner);
+                setOwnerUuid(UUID.fromString(rawOwner));
             } catch (IllegalArgumentException ignored) {
-                this.ownerUuid = null;
+                setOwnerUuid(null);
             }
         } else {
-            this.ownerUuid = null;
+            setOwnerUuid(null);
         }
 
         this.needs.load(input);
@@ -569,6 +660,9 @@ public class BoryaEntity extends PathfinderMob {
         output.putBoolean(TAG_FOLLOWING, this.isFollowing());
         output.putBoolean(TAG_WAITING, this.isWaiting());
         output.putBoolean(TAG_UNCONSCIOUS, this.isUnconscious());
+        output.putString(TAG_COMPANION_NAME, this.getCompanionName());
+        output.putString(TAG_SKIN_ID, this.getSkinId());
+        output.putInt(TAG_DYE_COLOR, this.getDyeColor());
         if (this.ownerUuid != null) {
             output.putString(TAG_OWNER, this.ownerUuid.toString());
         }
@@ -691,8 +785,80 @@ public class BoryaEntity extends PathfinderMob {
         return this.ownerUuid;
     }
 
+    @Nullable
+    public UUID getSyncedOwnerUuid() {
+        if (this.ownerUuid != null) {
+            return this.ownerUuid;
+        }
+        String raw = this.entityData.get(DATA_OWNER_STR);
+        if (raw == null || raw.isEmpty()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
     public void setOwnerUuid(@Nullable UUID ownerUuid) {
         this.ownerUuid = ownerUuid;
+        this.entityData.set(DATA_OWNER_STR, ownerUuid != null ? ownerUuid.toString() : "");
+    }
+
+    public String getCompanionName() {
+        String name = this.entityData.get(DATA_COMPANION_NAME);
+        return (name == null || name.isBlank()) ? "Боря" : name;
+    }
+
+    public void setCompanionName(String name) {
+        String clean = name == null ? "Боря" : name.trim();
+        if (clean.isEmpty()) clean = "Боря";
+        if (clean.length() > 24) clean = clean.substring(0, 24);
+        this.entityData.set(DATA_COMPANION_NAME, clean);
+        this.setCustomName(Component.literal(clean));
+        this.setCustomNameVisible(true);
+    }
+
+    public String getSkinId() {
+        String id = this.entityData.get(DATA_SKIN_ID);
+        return (id == null || id.isBlank()) ? "borya" : id;
+    }
+
+    public void setSkinId(String skinId) {
+        this.entityData.set(DATA_SKIN_ID, (skinId == null || skinId.isBlank()) ? "borya" : skinId.trim());
+    }
+
+    public int getDyeColor() {
+        return this.entityData.get(DATA_DYE_COLOR);
+    }
+
+    public void setDyeColor(int dyeColor) {
+        this.entityData.set(DATA_DYE_COLOR, dyeColor);
+    }
+
+    public int getDyeSpinTicks() {
+        return this.entityData.get(DATA_DYE_SPIN);
+    }
+
+    public void setDyeSpinTicks(int ticks) {
+        this.entityData.set(DATA_DYE_SPIN, Math.max(0, ticks));
+    }
+
+    public void applyDyeEffect(ServerLevel level, int dyeId) {
+        setDyeColor(dyeId);
+        setDyeSpinTicks(24);
+        setMoodCode(1);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 0.9D, getZ(), 24, 0.35D, 0.45D, 0.35D, 0.04D);
+        level.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.9D, getZ(), 14, 0.35D, 0.35D, 0.35D, 0.03D);
+        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 1.4D, getZ(), 8, 0.3D, 0.3D, 0.3D, 0.02D);
+        level.playSound(null, getX(), getY(), getZ(), SoundEvents.DYE_USE, getSoundSource(), 0.9F, 1.05F);
+        level.playSound(null, getX(), getY(), getZ(), SoundEvents.CAT_PURR, getSoundSource(), 0.9F, 1.15F);
+        if (this.ownerUuid != null) {
+            BoryaWorldMemory wm = BoryaWorldMemory.get(level);
+            int lives = wm.getOwnerBackup(this.ownerUuid).map(BoryaWorldMemory.OwnerBackup::livesUsed).orElse(0);
+            wm.saveOwnerBackup(this.ownerUuid, this, false, lives, 0L);
+        }
     }
 
     @Nullable

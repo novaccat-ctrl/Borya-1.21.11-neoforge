@@ -1,6 +1,6 @@
 package com.borya.client.renderer;
 
-import com.borya.BoryaMod;
+import com.borya.client.BoryaSkinManager;
 import com.borya.client.model.BoryaModel;
 import com.borya.entity.BoryaEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -10,9 +10,6 @@ import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.resources.Identifier;
 
 public class BoryaRenderer extends HumanoidMobRenderer<BoryaEntity, BoryaRenderState, BoryaModel> {
-
-    private static final Identifier TEXTURE =
-            Identifier.fromNamespaceAndPath(BoryaMod.MOD_ID, "textures/entity/borya.png");
 
     public BoryaRenderer(EntityRendererProvider.Context context) {
         super(context, new BoryaModel(context.bakeLayer(BoryaModel.LAYER_LOCATION)), 0.45F);
@@ -35,6 +32,9 @@ public class BoryaRenderer extends HumanoidMobRenderer<BoryaEntity, BoryaRenderS
         state.headTilt = entity.getHeadTilt();
         state.eyeLookX = entity.getEyeLookX();
         state.eyeLookY = entity.getEyeLookY();
+        state.skinId = entity.getSkinId();
+        state.dyeColor = entity.getDyeColor();
+        state.dyeSpinTicks = entity.getDyeSpinTicks();
 
         if (state.sleepingOnBed) {
             state.blinkProgress = 1.0F;
@@ -53,6 +53,9 @@ public class BoryaRenderer extends HumanoidMobRenderer<BoryaEntity, BoryaRenderS
     @Override
     protected void setupRotations(BoryaRenderState state, PoseStack poseStack, float bodyRot, float scale) {
         super.setupRotations(state, poseStack, bodyRot, scale);
+        if (state.dyeSpinTicks > 0) {
+            poseStack.mulPose(Axis.YP.rotationDegrees(state.dyeSpinTicks * 30.0F));
+        }
         if (state.sleepingOnBed) {
             poseStack.translate(0.0F, 0.28F, -0.35F);
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
@@ -61,6 +64,6 @@ public class BoryaRenderer extends HumanoidMobRenderer<BoryaEntity, BoryaRenderS
 
     @Override
     public Identifier getTextureLocation(BoryaRenderState renderState) {
-        return TEXTURE;
+        return BoryaSkinManager.resolveTexture(renderState.skinId, renderState.dyeColor);
     }
 }

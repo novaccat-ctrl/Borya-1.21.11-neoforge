@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -32,7 +33,7 @@ public final class BoryaCommandWheelScreen extends Screen {
     private final List<WheelEntry> entries = new ArrayList<>();
 
     public BoryaCommandWheelScreen(int entityId) {
-        super(Component.literal("Команды Бори"));
+        super(Component.translatable("gui.borya.wheel.title"));
         this.entityId = entityId;
     }
 
@@ -44,36 +45,36 @@ public final class BoryaCommandWheelScreen extends Screen {
         int cy = this.height / 2;
         BoryaSyncPayload sync = BoryaClientCache.getLastSync();
 
-        // Адаптивная ширина и отступы, чтобы колесо не обрезалось при GUI Scale 4 / 1280x720
         int sideW = Math.min(132, Math.max(96, (this.width / 2) - 66));
         int centerW = Math.min(132, Math.max(108, this.width - 20));
         int rightX = Math.min(this.width - sideW - 6, cx + 62);
         int leftX = Math.max(6, cx - 62 - sideW);
 
         if (this.page == Page.MAIN) {
-            addWheelBtn(cx - centerW / 2, Math.max(8, cy - 92), centerW, "Иди за мной", CommandType.FOLLOW, Items.LEAD.getDefaultInstance(), null);
-            addPageBtn(rightX, cy - 50, sideW, "Попросить… ›", Page.ASK, Items.CHEST.getDefaultInstance());
-            addWheelBtn(rightX, cy - 8, sideW, "Приключение!", CommandType.ADVENTURE_TOGETHER, Items.IRON_SWORD.getDefaultInstance(), "Отправиться вместе и поднять дружбу");
-            addWheelBtn(rightX, cy + 34, sideW, "Отдыхай / Спи", CommandType.REST, Items.CLOCK.getDefaultInstance(), null);
-            addWheelBtn(cx - centerW / 2, Math.min(this.height - 46, cy + 72), centerW, "Это твоя кровать", CommandType.MARK_BED, Items.RED_BED.getDefaultInstance(), "Наведи прицел на кровать, чтобы Боря запомнил дом");
-            addWheelBtn(cx - centerW / 2, Math.min(this.height - 24, cy + 96), centerW, "Рюкзак Бори", CommandType.OPEN_INVENTORY, Items.CHEST.getDefaultInstance(), null);
-            addWheelBtn(leftX, cy + 34, sideW, "Ждать здесь", CommandType.WAIT, Items.STICK.getDefaultInstance(), null);
-            addWheelBtn(leftX, cy - 8, sideW, "Иди домой", CommandType.RETURN_HOME, Items.OAK_DOOR.getDefaultInstance(), null);
-            addOpenHubBtn(leftX, cy - 50, sideW, "Профиль / Навыки", Items.BOOK.getDefaultInstance());
+            addWheelBtn(cx - centerW / 2, Math.max(8, cy - 92), centerW, I18n.get("gui.borya.wheel.follow"), CommandType.FOLLOW, Items.LEAD.getDefaultInstance(), null);
+            addPageBtn(rightX, cy - 50, sideW, I18n.get("gui.borya.wheel.ask"), Page.ASK, Items.CHEST.getDefaultInstance());
+            addWheelBtn(rightX, cy - 8, sideW, I18n.get("gui.borya.wheel.adventure"), CommandType.ADVENTURE_TOGETHER, Items.IRON_SWORD.getDefaultInstance(), I18n.get("gui.borya.wheel.adventure_tip"));
+            addWheelBtn(rightX, cy + 34, sideW, I18n.get("gui.borya.wheel.rest"), CommandType.REST, Items.CLOCK.getDefaultInstance(), null);
+            addWheelBtn(cx - centerW / 2, Math.min(this.height - 46, cy + 72), centerW, I18n.get("gui.borya.wheel.mark_bed"), CommandType.MARK_BED, Items.RED_BED.getDefaultInstance(), I18n.get("gui.borya.wheel.mark_bed_tip"));
+            addWheelBtn(cx - centerW / 2, Math.min(this.height - 24, cy + 96), centerW, I18n.get("gui.borya.wheel.backpack"), CommandType.OPEN_INVENTORY, Items.CHEST.getDefaultInstance(), null);
+            addWheelBtn(leftX, cy + 34, sideW, I18n.get("gui.borya.wheel.wait"), CommandType.WAIT, Items.STICK.getDefaultInstance(), null);
+            addWheelBtn(leftX, cy - 8, sideW, I18n.get("gui.borya.wheel.home"), CommandType.RETURN_HOME, Items.OAK_DOOR.getDefaultInstance(), null);
+            addOpenHubBtn(leftX, cy - 50, sideW, I18n.get("gui.borya.wheel.profile"), Items.BOOK.getDefaultInstance());
         } else {
-            addWheelBtn(cx - centerW / 2, Math.max(8, cy - 92), centerW, "Добудь дерева", CommandType.CHOP_WOOD, Items.OAK_LOG.getDefaultInstance(), null);
+            addWheelBtn(cx - centerW / 2, Math.max(8, cy - 92), centerW, I18n.get("gui.borya.wheel.chop"), CommandType.CHOP_WOOD, Items.OAK_LOG.getDefaultInstance(), null);
 
             boolean hasPick = sync == null || sync.hasPickaxe();
-            Button mineBtn = addWheelBtn(rightX, cy - 42, sideW, "Сходи в шахту", CommandType.MINE_ORE, Items.IRON_PICKAXE.getDefaultInstance(),
-                    hasPick ? "Добудет открытую руду неподалёку" : "Нужна кирка в рюкзаке Бори!");
+            Button mineBtn = addWheelBtn(rightX, cy - 42, sideW, I18n.get("gui.borya.wheel.mine"), CommandType.MINE_ORE, Items.IRON_PICKAXE.getDefaultInstance(),
+                    hasPick ? I18n.get("gui.borya.wheel.mine_tip_ok") : I18n.get("gui.borya.wheel.mine_tip_no"));
             if (!hasPick) {
                 mineBtn.active = false;
             }
 
-            addWheelBtn(rightX, cy + 12, sideW, "Собери урожай", CommandType.HELP, Items.WHEAT.getDefaultInstance(), "Соберёт спелые грядки и досадит семена");
-            addWheelBtn(leftX, cy - 42, sideW, "Покорми зверей", CommandType.FEED_ANIMALS, Items.CARROT.getDefaultInstance(), "Покормит скот, если в рюкзаке есть пшеница или морковь");
-            addWheelBtn(leftX, cy + 12, sideW, "Погуляй вокруг", CommandType.EXPLORE, Items.COMPASS.getDefaultInstance(), null);
-            addPageBtn(cx - centerW / 2, Math.min(this.height - 26, cy + 68), centerW, "‹ Назад", Page.MAIN, Items.ARROW.getDefaultInstance());
+            addWheelBtn(rightX, cy + 12, sideW, I18n.get("gui.borya.wheel.farm"), CommandType.HELP, Items.WHEAT.getDefaultInstance(), I18n.get("gui.borya.wheel.farm_tip"));
+            addWheelBtn(leftX, cy - 42, sideW, I18n.get("gui.borya.wheel.feed"), CommandType.FEED_ANIMALS, Items.CARROT.getDefaultInstance(), I18n.get("gui.borya.wheel.feed_tip"));
+            addWheelBtn(leftX, cy + 12, sideW, I18n.get("gui.borya.wheel.explore"), CommandType.EXPLORE, Items.COMPASS.getDefaultInstance(), null);
+            addOpenCustomizeBtn(cx - centerW / 2, Math.min(this.height - 50, cy + 44), centerW, I18n.get("gui.borya.wheel.customize"), Items.NAME_TAG.getDefaultInstance());
+            addPageBtn(cx - centerW / 2, Math.min(this.height - 24, cy + 70), centerW, I18n.get("gui.borya.wheel.back"), Page.MAIN, Items.ARROW.getDefaultInstance());
         }
     }
 
@@ -99,6 +100,15 @@ public final class BoryaCommandWheelScreen extends Screen {
         this.entries.add(new WheelEntry(x, y, w, label, icon, btn));
     }
 
+    private void addOpenCustomizeBtn(int x, int y, int w, String label, ItemStack icon) {
+        Button btn = Button.builder(Component.empty(), b -> {
+            ClientPacketDistributor.sendToServer(new BoryaCommandPayload(this.entityId, CommandType.REQUEST_SYNC, ""));
+            Minecraft.getInstance().setScreen(new BoryaCustomizeScreen(this.entityId));
+        }).bounds(x, y, w, 20).build();
+        this.addRenderableWidget(btn);
+        this.entries.add(new WheelEntry(x, y, w, label, icon, btn));
+    }
+
     private void addOpenHubBtn(int x, int y, int w, String label, ItemStack icon) {
         Button btn = Button.builder(Component.empty(), b -> {
             ClientPacketDistributor.sendToServer(new BoryaCommandPayload(this.entityId, CommandType.REQUEST_SYNC, ""));
@@ -115,10 +125,12 @@ public final class BoryaCommandWheelScreen extends Screen {
 
         graphics.fill(cx - 52, cy - 22, cx + 52, cy + 22, 0xE6181A22);
         drawBevel(graphics, cx - 52, cy - 22, 104, 44, 0xFFD2A44E, 0xFF5C431C);
-        graphics.drawCenteredString(this.font, this.page == Page.MAIN ? "Боря (R)" : "Попросить…", cx, cy - 10, 0xFFF7D87A);
-        BoryaSyncPayload sync = BoryaClientCache.getLastSync();
-        if (sync != null) {
-            String sub = sync.stateName().length() <= 14 ? sync.stateName() : sync.stateName().substring(0, 13) + "…";
+        BoryaSyncPayload titleSync = BoryaClientCache.getLastSync();
+        String petTitle = titleSync != null ? titleSync.companionName() : "Боря";
+        if (petTitle.length() > 11) petTitle = petTitle.substring(0, 10) + "…";
+        graphics.drawCenteredString(this.font, this.page == Page.MAIN ? petTitle + " (R)" : I18n.get("gui.borya.wheel.ask_header"), cx, cy - 10, 0xFFF7D87A);
+        if (titleSync != null) {
+            String sub = titleSync.stateName().length() <= 14 ? titleSync.stateName() : titleSync.stateName().substring(0, 13) + "…";
             graphics.drawCenteredString(this.font, sub, cx, cy + 4, 0xFFAEE2FF);
         }
 
