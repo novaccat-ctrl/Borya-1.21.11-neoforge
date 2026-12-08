@@ -33,10 +33,26 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
     private final ModelPart tail;
     private final ModelPart tailTip;
 
+    // 2-й слой стандартного скина игрока (куртка, рукава, штанины) + ушки/хвост для человечков
+    private final ModelPart jacket;
+    private final ModelPart rightSleeve;
+    private final ModelPart leftSleeve;
+    private final ModelPart rightPants;
+    private final ModelPart leftPants;
+    private final ModelPart animalEarLeft;
+    private final ModelPart animalEarRight;
+    private final ModelPart animalTail;
+    private final ModelPart animalTailTip;
+
     public BoryaModel(ModelPart root) {
         super(root);
         ModelPart head = root.getChild("head");
         ModelPart body = root.getChild("body");
+        ModelPart rArm = root.getChild("right_arm");
+        ModelPart lArm = root.getChild("left_arm");
+        ModelPart rLeg = root.getChild("right_leg");
+        ModelPart lLeg = root.getChild("left_leg");
+
         this.earLeft = head.getChild("ear_left");
         this.earRight = head.getChild("ear_right");
         this.leftEyeBg = head.getChild("left_eye_bg");
@@ -49,6 +65,16 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
         this.rightBotLid = head.getChild("right_bot_lid");
         this.tail = body.getChild("tail");
         this.tailTip = this.tail.getChild("tail_tip");
+
+        this.jacket = body.getChild("jacket");
+        this.rightSleeve = rArm.getChild("right_sleeve");
+        this.leftSleeve = lArm.getChild("left_sleeve");
+        this.rightPants = rLeg.getChild("right_pants");
+        this.leftPants = lLeg.getChild("left_pants");
+        this.animalEarLeft = head.getChild("animal_ear_left");
+        this.animalEarRight = head.getChild("animal_ear_right");
+        this.animalTail = body.getChild("animal_tail");
+        this.animalTailTip = this.animalTail.getChild("animal_tail_tip");
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -56,7 +82,12 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
         PartDefinition root = mesh.getRoot();
         PartDefinition head = root.getChild("head");
         PartDefinition body = root.getChild("body");
+        PartDefinition rArm = root.getChild("right_arm");
+        PartDefinition lArm = root.getChild("left_arm");
+        PartDefinition rLeg = root.getChild("right_leg");
+        PartDefinition lLeg = root.getChild("left_leg");
 
+        // Детали оригинального кота Бори
         head.addOrReplaceChild(
                 "ear_left",
                 CubeListBuilder.create().texOffs(0, 32).addBox(-1.5F, -3.0F, -1.0F, 3.0F, 3.0F, 2.0F),
@@ -67,7 +98,6 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
                 CubeListBuilder.create().texOffs(12, 32).addBox(-1.5F, -3.0F, -1.0F, 3.0F, 3.0F, 2.0F),
                 PartPose.offset(-2.4F, -8.0F, 0.0F)
         );
-
         head.addOrReplaceChild(
                 "left_eye_bg",
                 CubeListBuilder.create().texOffs(0, 42).addBox(0.45F, -5.3F, -4.08F, 3.3F, 3.4F, 0.2F),
@@ -78,7 +108,6 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
                 CubeListBuilder.create().texOffs(0, 42).addBox(-3.75F, -5.3F, -4.08F, 3.3F, 3.4F, 0.2F),
                 PartPose.ZERO
         );
-
         head.addOrReplaceChild(
                 "left_pupil",
                 CubeListBuilder.create().texOffs(10, 42).addBox(-0.65F, -1.05F, 0.0F, 1.3F, 2.1F, 0.2F),
@@ -89,7 +118,6 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
                 CubeListBuilder.create().texOffs(10, 42).addBox(-0.65F, -1.05F, 0.0F, 1.3F, 2.1F, 0.2F),
                 PartPose.offset(-2.1F, -3.6F, -4.18F)
         );
-
         head.addOrReplaceChild(
                 "left_top_lid",
                 CubeListBuilder.create().texOffs(0, 48).addBox(-1.65F, 0.0F, 0.0F, 3.3F, 3.4F, 0.2F),
@@ -100,7 +128,6 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
                 CubeListBuilder.create().texOffs(0, 48).addBox(-1.65F, 0.0F, 0.0F, 3.3F, 3.4F, 0.2F),
                 PartPose.offset(-2.1F, -5.3F, -4.24F)
         );
-
         head.addOrReplaceChild(
                 "left_bot_lid",
                 CubeListBuilder.create().texOffs(10, 48).addBox(-1.65F, -1.7F, 0.0F, 3.3F, 1.7F, 0.2F),
@@ -111,7 +138,6 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
                 CubeListBuilder.create().texOffs(10, 48).addBox(-1.65F, -1.7F, 0.0F, 3.3F, 1.7F, 0.2F),
                 PartPose.offset(-2.1F, -1.9F, -4.24F)
         );
-
         PartDefinition tailDef = body.addOrReplaceChild(
                 "tail",
                 CubeListBuilder.create().texOffs(24, 32).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 4.0F),
@@ -121,6 +147,56 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
                 "tail_tip",
                 CubeListBuilder.create().texOffs(38, 32).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 4.0F),
                 PartPose.offset(0.0F, 0.0F, 3.8F)
+        );
+
+        // Полный 2-й слой стандартного скина игрока (для встроенных человечков и HumanPlayerMobs)
+        CubeDeformation outer = new CubeDeformation(0.25F);
+        body.addOrReplaceChild(
+                "jacket",
+                CubeListBuilder.create().texOffs(16, 32).addBox(-4.0F, 0.0F, -2.0F, 8.0F, 12.0F, 4.0F, outer),
+                PartPose.ZERO
+        );
+        rArm.addOrReplaceChild(
+                "right_sleeve",
+                CubeListBuilder.create().texOffs(40, 32).addBox(-3.0F, -2.0F, -2.0F, 4.0F, 12.0F, 4.0F, outer),
+                PartPose.ZERO
+        );
+        lArm.addOrReplaceChild(
+                "left_sleeve",
+                CubeListBuilder.create().texOffs(48, 48).addBox(-1.0F, -2.0F, -2.0F, 4.0F, 12.0F, 4.0F, outer),
+                PartPose.ZERO
+        );
+        rLeg.addOrReplaceChild(
+                "right_pants",
+                CubeListBuilder.create().texOffs(0, 32).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 12.0F, 4.0F, outer),
+                PartPose.ZERO
+        );
+        lLeg.addOrReplaceChild(
+                "left_pants",
+                CubeListBuilder.create().texOffs(0, 48).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 12.0F, 4.0F, outer),
+                PartPose.ZERO
+        );
+
+        // Ушки и хвост для встроенных человечков (лежат в свободной зоне 56..64, 16..36)
+        head.addOrReplaceChild(
+                "animal_ear_left",
+                CubeListBuilder.create().texOffs(56, 16).addBox(-1.0F, -3.0F, -0.5F, 2.0F, 3.0F, 1.0F),
+                PartPose.offset(2.4F, -8.0F, 0.0F)
+        );
+        head.addOrReplaceChild(
+                "animal_ear_right",
+                CubeListBuilder.create().texOffs(56, 21).addBox(-1.0F, -3.0F, -0.5F, 2.0F, 3.0F, 1.0F),
+                PartPose.offset(-2.4F, -8.0F, 0.0F)
+        );
+        PartDefinition animalTailDef = body.addOrReplaceChild(
+                "animal_tail",
+                CubeListBuilder.create().texOffs(56, 26).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 2.0F),
+                PartPose.offset(0.0F, 10.5F, 2.0F)
+        );
+        animalTailDef.addOrReplaceChild(
+                "animal_tail_tip",
+                CubeListBuilder.create().texOffs(56, 32).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 2.0F),
+                PartPose.offset(0.0F, 0.0F, 1.9F)
         );
 
         return LayerDefinition.create(mesh, 64, 64);
@@ -169,85 +245,35 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
             this.head.zRot += state.headTilt * 0.4F;
         }
 
-        // Для скинов формата игрока (HumanPlayerMobs) скрываем кошачьи оверлеи, чтобы не было артефактов UV
-        boolean isCustomPlayerSkin = state.skinId != null && state.skinId.startsWith("custom:");
-        this.earLeft.visible = !isCustomPlayerSkin;
-        this.earRight.visible = !isCustomPlayerSkin;
-        this.leftEyeBg.visible = !isCustomPlayerSkin;
-        this.rightEyeBg.visible = !isCustomPlayerSkin;
-        this.tail.visible = !isCustomPlayerSkin;
-
-        if (isCustomPlayerSkin) {
-            this.leftPupil.visible = false;
-            this.rightPupil.visible = false;
-            this.leftTopLid.visible = false;
-            this.rightTopLid.visible = false;
-            this.leftBotLid.visible = false;
-            this.rightBotLid.visible = false;
-            this.tailTip.visible = false;
-            return;
-        }
-
-        // Форма ушек и хвостика под встроенный вид животного
         String skin = state.skinId == null ? "borya" : state.skinId;
-        this.earLeft.x = 2.4F;
-        this.earRight.x = -2.4F;
-        this.earLeft.y = -8.0F;
-        this.earRight.y = -8.0F;
-        this.earLeft.xScale = 1.0F;
-        this.earRight.xScale = 1.0F;
-        this.earLeft.yScale = 1.0F;
-        this.earRight.yScale = 1.0F;
-        this.tail.xScale = 1.0F;
-        this.tail.yScale = 1.0F;
-        this.tail.zScale = 1.0F;
-        this.tailTip.visible = true;
+        boolean isClassicCat = "borya".equals(skin);
+        boolean isCustom = skin.startsWith("custom:");
 
-        switch (skin) {
-            case "rabbit" -> {
-                this.earLeft.yScale = 2.05F;
-                this.earRight.yScale = 2.05F;
-                this.earLeft.xScale = 0.80F;
-                this.earRight.xScale = 0.80F;
-                this.tail.zScale = 0.50F;
-                this.tailTip.visible = false;
-            }
-            case "panda", "sheep" -> {
-                this.earLeft.x = 3.1F;
-                this.earRight.x = -3.1F;
-                this.earLeft.y = -7.2F;
-                this.earRight.y = -7.2F;
-                this.earLeft.yScale = 0.82F;
-                this.earRight.yScale = 0.82F;
-                this.tail.zScale = 0.50F;
-                this.tailTip.visible = false;
-            }
-            case "cow" -> {
-                this.earLeft.x = 2.8F;
-                this.earRight.x = -2.8F;
-                this.earLeft.xScale = 0.65F;
-                this.earRight.xScale = 0.65F;
-                this.earLeft.yScale = 1.15F;
-                this.earRight.yScale = 1.15F;
-            }
-            case "fox", "wolf" -> {
-                this.tail.xScale = 1.25F;
-                this.tail.yScale = 1.25F;
-            }
-            default -> {
-            }
-        }
+        // 2-й слой игрока включён для всех человечков и кастомных скинов, выключен для классического кота
+        this.hat.visible = !isClassicCat;
+        this.jacket.visible = !isClassicCat;
+        this.rightSleeve.visible = !isClassicCat;
+        this.leftSleeve.visible = !isClassicCat;
+        this.rightPants.visible = !isClassicCat;
+        this.leftPants.visible = !isClassicCat;
 
-        // Хвост
+        // Огромные кошачьи 3D-глаза и классические уши/хвост только на классическом Боре
+        this.earLeft.visible = isClassicCat;
+        this.earRight.visible = isClassicCat;
+        this.leftEyeBg.visible = isClassicCat;
+        this.rightEyeBg.visible = isClassicCat;
+        this.tail.visible = isClassicCat;
+
+        // Для встроенных человечков включаем аккуратные ушки и хвост из свободной зоны UV
+        boolean showAnimalEars = !isClassicCat && !isCustom;
+        this.animalEarLeft.visible = showAnimalEars;
+        this.animalEarRight.visible = showAnimalEars;
+        this.animalTail.visible = showAnimalEars;
+        this.animalTailTip.visible = showAnimalEars;
+
         float wave1 = (float) Math.sin(state.ageInTicks * 0.15F);
         float wave2 = (float) Math.sin(state.ageInTicks * 0.15F - 0.9F);
         float amp = (state.moodCode == 1 || state.happyJump) ? 0.52F : (state.curiousInspect ? 0.32F : 0.20F);
-        this.tail.yRot = wave1 * amp;
-        this.tailTip.yRot = wave2 * amp * 1.2F;
-        this.tail.xRot = state.moodCode == 2 ? -0.38F : (state.sittingPose ? 0.15F : 0.40F);
-        this.tailTip.xRot = state.moodCode == 2 ? -0.25F : 0.22F;
-
-        // Ушки
         float earRoll = switch (state.moodCode) {
             case 2 -> 0.55F;
             case 3 -> 0.32F;
@@ -255,10 +281,80 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
             case 5 -> -0.08F;
             default -> 0.05F;
         };
+
+        if (!isClassicCat) {
+            this.leftPupil.visible = false;
+            this.rightPupil.visible = false;
+            this.leftTopLid.visible = false;
+            this.rightTopLid.visible = false;
+            this.leftBotLid.visible = false;
+            this.rightBotLid.visible = false;
+
+            if (showAnimalEars) {
+                this.animalEarLeft.x = 2.4F;
+                this.animalEarRight.x = -2.4F;
+                this.animalEarLeft.y = -8.0F;
+                this.animalEarRight.y = -8.0F;
+                this.animalEarLeft.xScale = 1.0F;
+                this.animalEarRight.xScale = 1.0F;
+                this.animalEarLeft.yScale = 1.0F;
+                this.animalEarRight.yScale = 1.0F;
+                this.animalTail.xScale = 1.0F;
+                this.animalTail.yScale = 1.0F;
+                this.animalTail.zScale = 1.25F;
+                this.animalTailTip.visible = true;
+
+                switch (skin) {
+                    case "rabbit" -> {
+                        this.animalEarLeft.yScale = 1.85F;
+                        this.animalEarRight.yScale = 1.85F;
+                        this.animalEarLeft.xScale = 0.85F;
+                        this.animalEarRight.xScale = 0.85F;
+                        this.animalTail.zScale = 0.80F;
+                        this.animalTailTip.visible = false;
+                    }
+                    case "panda", "sheep" -> {
+                        this.animalEarLeft.x = 3.2F;
+                        this.animalEarRight.x = -3.2F;
+                        this.animalEarLeft.y = -7.2F;
+                        this.animalEarRight.y = -7.2F;
+                        this.animalEarLeft.yScale = 0.80F;
+                        this.animalEarRight.yScale = 0.80F;
+                        this.animalTail.zScale = 0.75F;
+                        this.animalTailTip.visible = false;
+                    }
+                    case "cow" -> {
+                        this.animalEarLeft.x = 3.0F;
+                        this.animalEarRight.x = -3.0F;
+                        this.animalEarLeft.xScale = 0.70F;
+                        this.animalEarRight.xScale = 0.70F;
+                    }
+                    case "fox", "wolf" -> {
+                        this.animalTail.xScale = 1.20F;
+                        this.animalTail.yScale = 1.20F;
+                        this.animalTail.zScale = 1.60F;
+                    }
+                    default -> {
+                    }
+                }
+                this.animalEarLeft.zRot = earRoll;
+                this.animalEarRight.zRot = -earRoll;
+                this.animalTail.yRot = wave1 * amp;
+                this.animalTailTip.yRot = wave2 * amp * 1.2F;
+                this.animalTail.xRot = state.moodCode == 2 ? -0.38F : (state.sittingPose ? 0.15F : 0.40F);
+            }
+            return;
+        }
+
+        // Классический кот Боря: хвост, уши, зрачки, веки
+        this.tail.yRot = wave1 * amp;
+        this.tailTip.yRot = wave2 * amp * 1.2F;
+        this.tail.xRot = state.moodCode == 2 ? -0.38F : (state.sittingPose ? 0.15F : 0.40F);
+        this.tailTip.xRot = state.moodCode == 2 ? -0.25F : 0.22F;
+
         this.earLeft.zRot = earRoll;
         this.earRight.zRot = -earRoll;
 
-        // Зрачки
         float jitterX = state.moodCode == 2 ? (float) Math.sin(state.ageInTicks * 1.3F) * 0.18F : 0.0F;
         this.leftPupil.x = 2.1F + state.eyeLookX * 0.78F + jitterX;
         this.rightPupil.x = -2.1F + state.eyeLookX * 0.78F + jitterX;
@@ -272,7 +368,6 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
         this.leftPupil.yScale = pupilScaleY;
         this.rightPupil.yScale = pupilScaleY;
 
-        // Веки
         float topRatio = state.sleepingOnBed ? 1.0F : state.blinkProgress;
         float botRatio = 0.0F;
         float browAngle = 0.0F;

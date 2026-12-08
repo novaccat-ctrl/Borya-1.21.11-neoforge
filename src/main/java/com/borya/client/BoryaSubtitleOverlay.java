@@ -4,6 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -79,6 +81,7 @@ public final class BoryaSubtitleOverlay {
         int screenH = mc.getWindow().getGuiScaledHeight();
 
         int y = screenH - 66;
+        int maxW = Math.min(440, screenW - 20);
         for (int i = SLOTS.size() - 1; i >= 0; i--) {
             Slot s = SLOTS.get(i);
             float alpha = s.ticksLeft < 15 ? Math.max(0.05F, s.ticksLeft / 15.0F) : 1.0F;
@@ -86,27 +89,37 @@ public final class BoryaSubtitleOverlay {
             int txtAlpha = (int) (255 * alpha);
 
             String tag = "[" + s.speaker + "] ";
-            String msg = s.line;
-            int maxW = Math.min(340, screenW - 24);
-            if (font.width(tag + msg) > maxW) {
-                int avail = Math.max(40, maxW - font.width(tag) - 8);
-                msg = font.plainSubstrByWidth(msg, avail) + "…";
+            String full = tag + s.line;
+            List<FormattedCharSequence> lines = font.split(Component.literal(full), maxW);
+            int lineCount = Math.min(2, lines.size());
+
+            int boxW = 0;
+            for (int l = 0; l < lineCount; l++) {
+                boxW = Math.max(boxW, font.width(lines.get(l)));
             }
+            int boxH = lineCount * 10 + 4;
+            int topY = y - (lineCount - 1) * 10;
+            int x0 = (screenW - boxW) / 2 - 6;
+            int x1 = (screenW + boxW) / 2 + 6;
+            g.fill(x0, topY - 3, x1, topY + boxH - 1, (bgAlpha << 24) | 0x101218);
 
-            int tagW = font.width(tag);
-            int msgW = font.width(msg);
-            int totalW = tagW + msgW;
-            int x0 = (screenW - totalW) / 2 - 6;
-            int x1 = (screenW + totalW) / 2 + 6;
-
-            g.fill(x0, y - 3, x1, y + 11, (bgAlpha << 24) | 0x101218);
             int tagColor = (txtAlpha << 24) | (s.accentRgb & 0xFFFFFF);
             int msgColor = (txtAlpha << 24) | 0xF4F6FA;
-            int textX = (screenW - totalW) / 2;
-            g.drawString(font, tag, textX, y, tagColor, true);
-            g.drawString(font, msg, textX + tagW, y, msgColor, true);
 
-            y -= 17;
+            if (lineCount == 1) {
+                int tagW = font.width(tag);
+                int textX = (screenW - boxW) / 2;
+                g.drawString(font, tag, textX, topY, tagColor, true);
+                g.drawString(font, s.line, textX + tagW, topY, msgColor, true);
+            } else {
+                for (int l = 0; l < lineCount; l++) {
+                    FormattedCharSequence seq = lines.get(l);
+                    int lw = font.width(seq);
+                    g.drawString(font, seq, (screenW - lw) / 2, topY + l * 10, l == 0 ? tagColor : msgColor, true);
+                }
+            }
+
+            y = topY - 16;
         }
     }
 }

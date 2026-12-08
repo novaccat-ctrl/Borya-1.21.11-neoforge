@@ -132,7 +132,8 @@ public final class BoryaSkinManager {
             return existing;
         }
         try (InputStream in = Files.newInputStream(file)) {
-            NativeImage image = NativeImage.read(in);
+            NativeImage raw = NativeImage.read(in);
+            NativeImage image = normalizeSkinImage(raw);
             String rawName = file.getFileName().toString().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "_");
             String key = Integer.toHexString(skinId.hashCode()) + "_" + rawName;
             Identifier id = Identifier.fromNamespaceAndPath(BoryaMod.MOD_ID, "dynamic_skin/" + key);
@@ -144,5 +145,50 @@ public final class BoryaSkinManager {
             BoryaMod.LOGGER.warn("Could not load custom skin PNG {}: {}", file, e.getMessage());
             return null;
         }
+    }
+
+    private static NativeImage normalizeSkinImage(NativeImage src) {
+        int w = src.getWidth();
+        int h = src.getHeight();
+        // Если PNG из HumanPlayerMobs имеет размер 256x256 (или 128x128), но скин 64x64 лежит в левом верхнем углу
+        if (w >= 128 && h >= 128) {
+            boolean rightTopEmpty = true;
+            for (int y = 0; y < 32 && rightTopEmpty; y++) {
+                for (int x = 64; x < Math.min(w, 128); x++) {
+                    if ((src.getPixel(x, y) >>> 24) != 0) {
+                        rightTopEmpty = false;
+                        break;
+                    }
+                }
+            }
+            if (rightTopEmpty) {
+                NativeImage cropped = new NativeImage(64, 64, true);
+                for (int y = 0; y < 64; y++) {
+                    for (int x = 0; x < 64; x++) {
+                        cropped.setPixel(x, y, src.getPixel(x, y));
+                    }
+                }
+                src.close();
+                return cropped;
+            }
+        }
+        // Старые 64x32 скины переносим в формат 64x64 (копируем правую руку и ногу на левую сторону)
+        if (w == 64 && h == 32) {
+            NativeImage upgraded = new NativeImage(64, 64, true);
+            for (int y = 0; y < 32; y++) {
+                for (int x = 0; x < 64; x++) {
+                    upgraded.setPixel(x, y, src.getPixel(x, y));
+                }
+            }
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    upgraded.setPixel(16 + x, 48 + y, src.getPixel(x, 16 + y));
+                    upgraded.setPixel(32 + x, 48 + y, src.getPixel(40 + x, 16 + y));
+                }
+            }
+            src.close();
+            return upgraded;
+        }
+        return src;
     }
 }

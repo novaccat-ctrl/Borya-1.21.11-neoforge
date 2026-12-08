@@ -33,6 +33,7 @@ public final class BoryaCustomizeScreen extends Screen {
     private final int entityId;
     private Mode mode = Mode.SKINS;
     private int skinPage = 0;
+    private String selectedSkin;
     private EditBox nameBox;
 
     public BoryaCustomizeScreen(int entityId) {
@@ -50,7 +51,10 @@ public final class BoryaCustomizeScreen extends Screen {
         String currentName = this.nameBox != null
                 ? this.nameBox.getValue()
                 : (sync != null ? sync.companionName() : "Боря");
-        String currentSkin = sync != null ? sync.skinId() : "borya";
+        if (this.selectedSkin == null) {
+            this.selectedSkin = sync != null ? sync.skinId() : "borya";
+        }
+        String currentSkin = this.selectedSkin;
 
         this.nameBox = new EditBox(this.font, cx - 122, top + 24, 168, 20, Component.translatable("gui.borya.custom.name_box"));
         this.nameBox.setMaxLength(24);
@@ -98,7 +102,9 @@ public final class BoryaCustomizeScreen extends Screen {
                         : I18n.get("gui.borya.skin." + entry.id());
                 String prefix = entry.id().equals(currentSkin) ? "★ " : (entry.custom() ? "[PNG] " : "");
                 Button btn = Button.builder(Component.literal(prefix + localizedName), b -> {
+                    this.selectedSkin = entry.id();
                     ClientPacketDistributor.sendToServer(new BoryaCommandPayload(this.entityId, CommandType.SET_SKIN, entry.id()));
+                    this.rebuildWidgets();
                 }).bounds(bx, by, 120, 20).build();
                 this.addRenderableWidget(btn);
             }

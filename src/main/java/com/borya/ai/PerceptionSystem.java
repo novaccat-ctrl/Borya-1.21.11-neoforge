@@ -9,6 +9,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.Entity;
@@ -154,8 +156,9 @@ public final class PerceptionSystem {
         double bestChestSq = Double.MAX_VALUE;
         double bestBenchSq = Double.MAX_VALUE;
         double bestCropSq = Double.MAX_VALUE;
-        double bestOreSq = Double.MAX_VALUE;
+        double bestOreScore = -1.0D;
         double bestLogSq = Double.MAX_VALUE;
+        ItemStack bestPick = findBestPickaxe(borya);
         double bestFlowerSq = Double.MAX_VALUE;
 
         boolean hasDoor = false;
@@ -188,10 +191,12 @@ public final class PerceptionSystem {
                     } else if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state) && dSq < bestCropSq) {
                         bestCropSq = dSq;
                         nearestCrop = cursor.immutable();
-                    } else if ((state.is(BlockTags.COAL_ORES) || state.is(BlockTags.IRON_ORES)
-                            || state.is(BlockTags.COPPER_ORES)) && dSq < bestOreSq) {
-                        bestOreSq = dSq;
-                        nearestOre = cursor.immutable();
+                    } else if (isSupportedOre(state) && canBreakOre(bestPick, state)) {
+                        double oreScore = getOrePriority(state) - Math.sqrt(dSq) * 1.2D;
+                        if (oreScore > bestOreScore) {
+                            bestOreScore = oreScore;
+                            nearestOre = cursor.immutable();
+                        }
                     } else if (state.is(BlockTags.LOGS) && dSq < bestLogSq && isNaturalTreeBase(level, cursor)) {
                         bestLogSq = dSq;
                         nearestLog = cursor.immutable();
@@ -368,5 +373,51 @@ public final class PerceptionSystem {
                 || state.is(Blocks.TORCH)
                 || state.is(Blocks.WALL_TORCH)
                 || state.is(Blocks.LANTERN);
+    }
+
+    private static ItemStack findBestPickaxe(BoryaEntity borya) {
+        ItemStack best = borya.getMainHandItem().is(ItemTags.PICKAXES) ? borya.getMainHandItem() : ItemStack.EMPTY;
+        float bestSpeed = best.isEmpty() ? 0.0F : best.getDestroySpeed(Blocks.IRON_ORE.defaultBlockState());
+        var inv = borya.getBoryaInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (!s.isEmpty() && s.is(ItemTags.PICKAXES)) {
+                float sp = s.getDestroySpeed(Blocks.IRON_ORE.defaultBlockState());
+                if (sp > bestSpeed) {
+                    bestSpeed = sp;
+                    best = s;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static boolean isSupportedOre(BlockState state) {
+        return state.is(BlockTags.DIAMOND_ORES)
+                || state.is(BlockTags.EMERALD_ORES)
+                || state.is(BlockTags.GOLD_ORES)
+                || state.is(BlockTags.IRON_ORES)
+                || state.is(BlockTags.LAPIS_ORES)
+                || state.is(BlockTags.REDSTONE_ORES)
+                || state.is(BlockTags.COAL_ORES)
+                || state.is(BlockTags.COPPER_ORES);
+    }
+
+    private static boolean canBreakOre(ItemStack pick, BlockState state) {
+        if (pick.isEmpty()) {
+            return false;
+        }
+        return !state.requiresCorrectToolForDrops() || pick.isCorrectToolForDrops(state);
+    }
+
+    private static double getOrePriority(BlockState state) {
+        if (state.is(BlockTags.DIAMOND_ORES)) return 100.0D;
+        if (state.is(BlockTags.EMERALD_ORES)) return 95.0D;
+        if (state.is(BlockTags.GOLD_ORES)) return 80.0D;
+        if (state.is(BlockTags.IRON_ORES)) return 70.0D;
+        if (state.is(BlockTags.LAPIS_ORES) || state.is(BlockTags.REDSTONE_ORES)) return 55.0D;
+        if (state.is(BlockTags.COAL_ORES)) return 45.0D;
+        if (state.is(BlockTags.COPPER_ORES)) return 4.0D;
+        return 0.0D;
     }
 }
