@@ -127,6 +127,17 @@ public class BoryaModel extends HumanoidModel<BoryaRenderState> {
     public void setupAnim(BoryaRenderState state) {
         super.setupAnim(state);
 
+        // Явный сброс смещений, чтобы позы не залипали между кадрами
+        this.head.y = 0.0F;
+        this.body.y = 0.0F;
+        this.rightArm.y = 2.0F;
+        this.leftArm.y = 2.0F;
+        this.rightLeg.y = 12.0F;
+        this.leftLeg.y = 12.0F;
+        this.rightArm.zRot = 0.0F;
+        this.leftArm.zRot = 0.0F;
+        this.head.zRot = 0.0F;
+
         // Поза сидения на земле (когда ждёт или отдыхает)
         if (state.sittingPose && !state.sleepingOnBed) {
             this.head.y = 6.0F;

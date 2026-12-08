@@ -19,11 +19,19 @@ import com.borya.skills.SkillBranch;
 import com.borya.skills.SkillNode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.Shearable;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -91,6 +99,12 @@ public final class BoryaBrain {
     private int portalNotifyCooldown;
     private int idleStillTicks;
     private int shareFoodCooldown;
+    private int bowCooldown;
+    private int bridgeCooldown;
+    private int overheadOreCooldown;
+    private int furnaceTendCooldown;
+    private int animalCareCooldown;
+    private boolean ownerWasInOtherDim;
     private int logsChoppedInPlan;
     private float breakProgress;
     private int breakSoundTick;
@@ -116,7 +130,8 @@ public final class BoryaBrain {
             this.borya.setMoodCode(2);
             closeOpenedChest(level);
             resetBreaking(level);
-            this.navigation.reset();
+            this.borya.stopUsingItem();
+        this.navigation.reset();
             return;
         }
 
@@ -125,6 +140,11 @@ public final class BoryaBrain {
         this.diagnostics.recordPerceptionTimeNs(System.nanoTime() - t0);
 
         if (this.shareFoodCooldown > 0) this.shareFoodCooldown--;
+        if (this.bowCooldown > 0) this.bowCooldown--;
+        if (this.bridgeCooldown > 0) this.bridgeCooldown--;
+        if (this.overheadOreCooldown > 0) this.overheadOreCooldown--;
+        if (this.furnaceTendCooldown > 0) this.furnaceTendCooldown--;
+        if (this.animalCareCooldown > 0) this.animalCareCooldown--;
 
         if (this.borya.tickCount % 5 == 0) {
             updateEyeTracking(snap);
@@ -150,6 +170,11 @@ public final class BoryaBrain {
             tryOpenDoorsAhead(level);
         }
 
+        if (this.bridgeCooldown <= 0 && !this.borya.isSleepingOnBed() && !this.borya.isWaiting()
+                && !this.borya.getNavigation().isDone() && !this.borya.isUnderWater()) {
+            tryBuildWaterBridge(level);
+        }
+
         if (this.borya.tickCount % 20 == 0) {
             boolean activeWork = this.currentState == BoryaState.MINING
                     || this.currentState == BoryaState.WOODCUTTING
@@ -170,6 +195,13 @@ public final class BoryaBrain {
             );
 
             handleAmbientLiveliness(level, snap);
+            if (this.furnaceTendCooldown <= 0 && snap.hostileCount() == 0 && !this.borya.isSleepingOnBed()) {
+                tryTendNearbyFurnace(level);
+            }
+            if (this.animalCareCooldown <= 0 && snap.hostileCount() == 0 && !this.borya.isSleepingOnBed()
+                    && (this.currentState == BoryaState.IDLE || this.currentState == BoryaState.HUSBANDRY || this.currentState == BoryaState.FOLLOWING)) {
+                tryCareForNearbyAnimals(level);
+            }
             updateMoodAndSleepState(snap);
 
             if (this.borya.getNeeds().isExhausted()) {
@@ -414,15 +446,32 @@ public final class BoryaBrain {
         if (this.lightningCooldown > 0) this.lightningCooldown -= 20;
         if (this.portalNotifyCooldown > 0) this.portalNotifyCooldown -= 20;
 
+        Player trackedOwner = this.borya.getOwner();
+        boolean ownerInOtherDim = trackedOwner != null && trackedOwner.level() != level;
+        if (ownerInOtherDim) {
+            this.ownerWasInOtherDim = true;
+        } else if (this.ownerWasInOtherDim && snap.ownerPresent() && snap.distanceToOwner() <= 10.0D
+                && snap.netherPortalNearby()) {
+            this.ownerWasInOtherDim = false;
+            this.portalNotifyCooldown = 400;
+            this.borya.triggerHappyJump();
+            sayTracked(level, DialogueContext.Situation.PORTAL_WELCOME_BACK, "");
+        }
+
         if (snap.lightningNearby() && this.lightningCooldown <= 0) {
             this.lightningCooldown = 200;
             this.borya.setMoodCode(2);
+            this.borya.setCuriousCrouching(true);
             this.borya.getJumpControl().jump();
             sayTracked(level, DialogueContext.Situation.LIGHTNING_FRIGHT, "");
         } else if (snap.netherPortalNearby() && snap.ownerPresent() && snap.distanceToOwner() <= 8.0D
                 && this.portalNotifyCooldown <= 0) {
             this.portalNotifyCooldown = 400;
             sayTracked(level, DialogueContext.Situation.PORTAL_GOODBYE, "");
+        }
+
+        if (this.overheadOreCooldown <= 0 && !level.canSeeSky(this.borya.blockPosition()) && this.borya.getBlockY() < 56) {
+            scanAndNotifyOverheadOre(level);
         }
 
         if (snap.isNight() && !this.lastKnownNight) {
@@ -811,35 +860,94 @@ public final class BoryaBrain {
     }
 
     private void executeCombat(ServerLevel level) {
-        AABB box = this.borya.getBoundingBox().inflate(12.0D, 4.0D, 12.0D);
+        AABB box = this.borya.getBoundingBox().inflate(14.0D, 4.0D, 14.0D);
         Monster target = level.getEntitiesOfClass(Monster.class, box, Monster::isAlive)
                 .stream()
                 .min(Comparator.comparingDouble(m -> m.distanceToSqr(this.borya)))
                 .orElse(null);
 
         if (target == null) {
+            this.borya.stopUsingItem();
             completePlan();
             return;
         }
 
         this.borya.equipBestGearFromInventory();
+        this.borya.getLookControl().setLookAt(target, 30.0F, 30.0F);
         double distSq = this.borya.distanceToSqr(target);
+        BoryaInventory inv = this.borya.getBoryaInventory();
+        boolean hasBow = this.borya.getMainHandItem().is(Items.BOW) || inv.countItem(Items.BOW) > 0;
+        boolean hasArrows = inv.countItem(Items.ARROW) > 0;
+
+        // Дальний бой из лука на средней дистанции
+        if (hasBow && hasArrows && distSq > 12.0D && distSq <= 256.0D && this.borya.hasLineOfSight(target)) {
+            this.borya.stopUsingItem();
+            if (this.borya.equipBowFromInventory()) {
+                if (distSq > 64.0D) {
+                    this.navigation.moveTo(target.blockPosition(), 1.05D, 49.0D, BoryaConfig.MAX_PLAN_RETRIES.get(), this.borya.getLearning());
+                } else {
+                    this.navigation.reset();
+                }
+                if (this.bowCooldown <= 0 && inv.consumeItem(Items.ARROW, 1)) {
+                    ItemStack bowStack = this.borya.getMainHandItem();
+                    Arrow arrow = new Arrow(level, this.borya, new ItemStack(Items.ARROW), bowStack);
+                    double dx = target.getX() - this.borya.getX();
+                    double dy = target.getY(0.3333333D) - arrow.getY();
+                    double dz = target.getZ() - this.borya.getZ();
+                    double horiz = Math.sqrt(dx * dx + dz * dz);
+                    arrow.shoot(dx, dy + horiz * 0.2D, dz, 1.6F, 4.0F);
+                    arrow.setBaseDamage(4.0D);
+                    level.addFreshEntity(arrow);
+                    level.playSound(null, this.borya.getX(), this.borya.getY(), this.borya.getZ(),
+                            SoundEvents.SKELETON_SHOOT, this.borya.getSoundSource(), 1.0F, 1.0F);
+                    this.borya.swing(InteractionHand.MAIN_HAND);
+                    bowStack.hurtAndBreak(1, this.borya, EquipmentSlot.MAINHAND);
+                    this.bowCooldown = 26;
+                }
+                if (!target.isAlive()) {
+                    this.borya.getSkills().grantXp(SkillBranch.FRIENDSHIP, 12);
+                    this.borya.getRelationships().onHelpedPlayerOrRevived();
+                    this.borya.getMemory().addEpisode(level.getGameTime(), "combat",
+                            "Защитил владельца выстрелом из лука", target.blockPosition(), 4);
+                    completePlan();
+                }
+                return;
+            }
+        }
+
+        // Ближний бой + прикрытие щитом
+        if (this.borya.getMainHandItem().is(Items.BOW)) {
+            this.borya.equipMeleeFromInventory();
+        }
+        boolean hasShield = this.borya.getOffhandItem().is(Items.SHIELD);
         if (distSq > 5.5D) {
+            if (hasShield) {
+                this.borya.startUsingItem(InteractionHand.OFF_HAND);
+            }
             BoryaNavigation.MoveStatus st = this.navigation.moveTo(
                     target.blockPosition(), 1.22D, 4.5D, BoryaConfig.MAX_PLAN_RETRIES.get(), this.borya.getLearning()
             );
             if (st == BoryaNavigation.MoveStatus.STUCK_ABORTED) {
+                this.borya.stopUsingItem();
                 handleStepFailure("враг недосягаем");
             }
-        } else if (this.borya.tickCount % 16 == 0) {
-            this.borya.doHurtTarget(level, target);
-            this.borya.swing(InteractionHand.MAIN_HAND);
-            if (!target.isAlive()) {
-                this.borya.getSkills().grantXp(SkillBranch.FRIENDSHIP, 12);
-                this.borya.getRelationships().onHelpedPlayerOrRevived();
-                this.borya.getMemory().addEpisode(level.getGameTime(), "combat",
-                        "Защитил владельца от монстра", target.blockPosition(), 4);
-                completePlan();
+        } else {
+            int phase = this.borya.tickCount % 16;
+            if (phase == 0) {
+                this.borya.stopUsingItem();
+                this.borya.doHurtTarget(level, target);
+                this.borya.swing(InteractionHand.MAIN_HAND);
+                if (!target.isAlive()) {
+                    this.borya.getSkills().grantXp(SkillBranch.FRIENDSHIP, 12);
+                    this.borya.getRelationships().onHelpedPlayerOrRevived();
+                    this.borya.getMemory().addEpisode(level.getGameTime(), "combat",
+                            "Защитил владельца от монстра", target.blockPosition(), 4);
+                    completePlan();
+                }
+            } else if (hasShield && phase >= 4 && phase <= 13) {
+                this.borya.startUsingItem(InteractionHand.OFF_HAND);
+            } else {
+                this.borya.stopUsingItem();
             }
         }
     }
@@ -1024,6 +1132,7 @@ public final class BoryaBrain {
     }
 
     private void executeFeedAnimal(ServerLevel level, @Nullable BlockPos animalPos) {
+        tryCareForNearbyAnimals(level);
         AABB box = animalPos != null
                 ? new AABB(animalPos).inflate(4.0D)
                 : this.borya.getBoundingBox().inflate(5.0D);
@@ -1107,9 +1216,22 @@ public final class BoryaBrain {
             return;
         }
         BlockState state = level.getBlockState(orePos);
-        if (!(state.is(BlockTags.COAL_ORES) || state.is(BlockTags.IRON_ORES) || state.is(BlockTags.COPPER_ORES))) {
+        boolean isSupportedOre = state.is(BlockTags.COAL_ORES)
+                || state.is(BlockTags.IRON_ORES)
+                || state.is(BlockTags.COPPER_ORES)
+                || state.is(BlockTags.GOLD_ORES)
+                || state.is(BlockTags.DIAMOND_ORES)
+                || state.is(BlockTags.REDSTONE_ORES)
+                || state.is(BlockTags.LAPIS_ORES)
+                || state.is(BlockTags.EMERALD_ORES);
+        if (!isSupportedOre) {
             this.activePlan.advanceStep();
             return;
+        }
+
+        tryPlaceMineTorch(level);
+        if (this.overheadOreCooldown <= 0) {
+            scanAndNotifyOverheadOre(level);
         }
 
         this.borya.equipPickaxeFromInventory();
@@ -1335,6 +1457,7 @@ public final class BoryaBrain {
     }
 
     private void completePlan() {
+        this.borya.stopUsingItem();
         this.diagnostics.recordPlanCompleted(this.currentGoal.getRuTitle());
         if (this.currentGoal == this.playerRequestedGoal) {
             this.playerRequestedGoal = null;
@@ -1432,11 +1555,256 @@ public final class BoryaBrain {
         this.happyJumpTicks = 30;
     }
 
+    private void tryBuildWaterBridge(ServerLevel level) {
+        BlockPos pos = this.borya.blockPosition();
+        Direction dir = this.borya.getDirection();
+        BlockPos ahead = pos.relative(dir);
+        BlockPos placePos = null;
+
+        if (level.getFluidState(ahead).is(FluidTags.WATER) && level.getBlockState(ahead.above()).isAir()) {
+            placePos = ahead;
+        } else if (level.getBlockState(ahead).isAir() && level.getFluidState(ahead.below()).is(FluidTags.WATER)) {
+            placePos = ahead.below();
+        }
+        if (placePos == null) {
+            return;
+        }
+
+        BoryaInventory inv = this.borya.getBoryaInventory();
+        int blockSlot = inv.findFirstSlot(s -> s.is(Items.COBBLESTONE) || s.is(Items.DIRT)
+                || s.is(Items.OAK_PLANKS) || s.is(Items.SPRUCE_PLANKS) || s.is(Items.BIRCH_PLANKS)
+                || s.is(Items.COBBLED_DEEPSLATE) || s.is(Items.STONE) || s.is(Items.NETHERRACK));
+        if (blockSlot < 0) {
+            return;
+        }
+
+        ItemStack stack = inv.getItem(blockSlot);
+        if (!(stack.getItem() instanceof BlockItem blockItem)) {
+            return;
+        }
+
+        BlockState bridgeState = blockItem.getBlock().defaultBlockState();
+        inv.removeItem(blockSlot, 1);
+        level.setBlock(placePos, bridgeState, 3);
+        level.playSound(null, placePos, bridgeState.getSoundType().getPlaceSound(),
+                this.borya.getSoundSource(), 0.7F, 1.0F);
+        this.borya.swing(InteractionHand.MAIN_HAND);
+        this.bridgeCooldown = 5;
+    }
+
+    private void tryPlaceMineTorch(ServerLevel level) {
+        BlockPos pos = this.borya.blockPosition();
+        if (level.getMaxLocalRawBrightness(pos) >= 7) {
+            return;
+        }
+        BoryaInventory inv = this.borya.getBoryaInventory();
+        if (inv.countItem(Items.TORCH) <= 0) {
+            return;
+        }
+        BlockPos[] candidates = {pos, pos.north(), pos.south(), pos.east(), pos.west()};
+        BlockState torchState = Blocks.TORCH.defaultBlockState();
+        for (BlockPos p : candidates) {
+            if (level.getBlockState(p).isAir() && torchState.canSurvive(level, p)) {
+                inv.consumeItem(Items.TORCH, 1);
+                level.setBlock(p, torchState, 3);
+                level.playSound(null, p, SoundEvents.WOOD_PLACE, this.borya.getSoundSource(), 0.7F, 1.1F);
+                return;
+            }
+        }
+    }
+
+    private void scanAndNotifyOverheadOre(ServerLevel level) {
+        BlockPos origin = this.borya.blockPosition();
+        for (int dy = 2; dy <= 7; dy++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos p = origin.offset(dx, dy, dz);
+                    BlockState st = level.getBlockState(p);
+                    String label = null;
+                    if (st.is(BlockTags.GOLD_ORES)) {
+                        label = "§e[Боря]§r Наверху золото! Смотри на потолок!";
+                    } else if (st.is(BlockTags.DIAMOND_ORES)) {
+                        label = "§b[Боря]§r МЯУ!! Наверху АЛМАЗЫ! Смотри на потолок!";
+                    } else if (st.is(BlockTags.EMERALD_ORES)) {
+                        label = "§a[Боря]§r Наверху изумруды! Смотри на потолок!";
+                    }
+                    if (label != null) {
+                        this.overheadOreCooldown = 400;
+                        this.borya.setMoodCode(5);
+                        this.borya.getLookControl().setLookAt(p.getX() + 0.5D, p.getY() + 0.5D, p.getZ() + 0.5D, 30.0F, 45.0F);
+                        level.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                                p.getX() + 0.5D, p.getY() + 0.2D, p.getZ() + 0.5D, 8, 0.3D, 0.3D, 0.3D, 0.02D);
+                        level.playSound(null, this.borya.getX(), this.borya.getY(), this.borya.getZ(),
+                                SoundEvents.CAT_AMBIENT, this.borya.getSoundSource(), 0.85F, 1.25F);
+                        Player owner = this.borya.getOwner();
+                        if (owner != null && owner.level() == level && owner.distanceToSqr(this.borya) <= 1024.0D) {
+                            owner.displayClientMessage(Component.literal(label), false);
+                        }
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    private void tryTendNearbyFurnace(ServerLevel level) {
+        BlockPos origin = this.borya.blockPosition();
+        BoryaInventory inv = this.borya.getBoryaInventory();
+        for (BlockPos p : BlockPos.betweenClosed(origin.offset(-4, -1, -4), origin.offset(4, 2, 4))) {
+            if (!(level.getBlockEntity(p) instanceof AbstractFurnaceBlockEntity furnace)) {
+                continue;
+            }
+            boolean changed = false;
+            ItemStack out = furnace.getItem(2);
+            if (!out.isEmpty()) {
+                ItemStack taken = furnace.removeItem(2, out.getCount());
+                ItemStack rem = inv.addItem(taken);
+                if (!rem.isEmpty()) {
+                    Block.popResource(level, p.above(), rem);
+                }
+                changed = true;
+            }
+
+            ItemStack inSlot = furnace.getItem(0);
+            int oreSlot = inv.findFirstSlot(BoryaBrain::isSmeltableForFurnace);
+            if (oreSlot >= 0) {
+                ItemStack raw = inv.getItem(oreSlot);
+                if (inSlot.isEmpty() || (ItemStack.isSameItemSameComponents(inSlot, raw) && inSlot.getCount() < inSlot.getMaxStackSize())) {
+                    int move = inSlot.isEmpty()
+                            ? Math.min(16, raw.getCount())
+                            : Math.min(16, Math.min(raw.getCount(), inSlot.getMaxStackSize() - inSlot.getCount()));
+                    if (move > 0) {
+                        ItemStack moved = inv.removeItem(oreSlot, move);
+                        if (inSlot.isEmpty()) {
+                            furnace.setItem(0, moved);
+                        } else {
+                            inSlot.grow(moved.getCount());
+                        }
+                        changed = true;
+                    }
+                }
+            }
+
+            ItemStack fuelSlot = furnace.getItem(1);
+            int fuelIdx = inv.findFirstSlot(BoryaBrain::isFuelForFurnace);
+            if (fuelIdx >= 0 && (!furnace.getItem(0).isEmpty())) {
+                ItemStack fuel = inv.getItem(fuelIdx);
+                if (fuelSlot.isEmpty() || (ItemStack.isSameItemSameComponents(fuelSlot, fuel) && fuelSlot.getCount() < 16)) {
+                    int move = fuelSlot.isEmpty()
+                            ? Math.min(8, fuel.getCount())
+                            : Math.min(8, Math.min(fuel.getCount(), 16 - fuelSlot.getCount()));
+                    if (move > 0) {
+                        ItemStack moved = inv.removeItem(fuelIdx, move);
+                        if (fuelSlot.isEmpty()) {
+                            furnace.setItem(1, moved);
+                        } else {
+                            fuelSlot.grow(moved.getCount());
+                        }
+                        changed = true;
+                    }
+                }
+            }
+
+            if (changed) {
+                furnace.setChanged();
+                this.furnaceTendCooldown = 160;
+                this.borya.swing(InteractionHand.MAIN_HAND);
+                this.borya.getSkills().grantXp(SkillBranch.CRAFTING, 6);
+                sayTracked(level, DialogueContext.Situation.CRAFTING_DONE, "переплавка в печи");
+                return;
+            }
+        }
+    }
+
+    private static boolean isSmeltableForFurnace(ItemStack s) {
+        return s.is(Items.RAW_IRON) || s.is(Items.RAW_COPPER) || s.is(Items.RAW_GOLD)
+                || s.is(Items.BEEF) || s.is(Items.PORKCHOP) || s.is(Items.MUTTON)
+                || s.is(Items.CHICKEN) || s.is(Items.COD) || s.is(Items.SALMON);
+    }
+
+    private static boolean isFuelForFurnace(ItemStack s) {
+        return s.is(Items.COAL) || s.is(Items.CHARCOAL)
+                || s.is(Items.OAK_PLANKS) || s.is(Items.SPRUCE_PLANKS) || s.is(Items.BIRCH_PLANKS);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void tryCareForNearbyAnimals(ServerLevel level) {
+        BoryaInventory inv = this.borya.getBoryaInventory();
+        boolean acted = false;
+
+        // 1. Собираем куриные яйца рядом
+        AABB eggBox = this.borya.getBoundingBox().inflate(5.5D);
+        for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, eggBox,
+                e -> e.isAlive() && e.getItem().is(Items.EGG))) {
+            ItemStack rem = inv.addItem(drop.getItem().copy());
+            if (rem.isEmpty()) {
+                drop.discard();
+                acted = true;
+            } else if (rem.getCount() < drop.getItem().getCount()) {
+                drop.setItem(rem);
+                acted = true;
+            }
+        }
+
+        // 2. Стрижём овец ножницами
+        int shearsSlot = inv.findFirstSlot(s -> s.is(Items.SHEARS));
+        if (shearsSlot >= 0) {
+            for (Animal a : level.getEntitiesOfClass(Animal.class, this.borya.getBoundingBox().inflate(4.0D),
+                    e -> e.isAlive() && !e.isBaby() && e.getType() == EntityType.SHEEP)) {
+                if (a instanceof Shearable shearable && shearable.readyForShearing()) {
+                    ItemStack shears = inv.getItem(shearsSlot);
+                    shearable.shear(level, SoundSource.NEUTRAL, shears);
+                    if (shears.isDamageableItem()) {
+                        int nextDmg = shears.getDamageValue() + 1;
+                        if (nextDmg >= shears.getMaxDamage()) {
+                            inv.setItem(shearsSlot, ItemStack.EMPTY);
+                        } else {
+                            shears.setDamageValue(nextDmg);
+                        }
+                    }
+                    this.borya.swing(InteractionHand.MAIN_HAND);
+                    this.borya.getSkills().grantXp(SkillBranch.HUSBANDRY, 10);
+                    acted = true;
+                    break;
+                }
+            }
+        }
+
+        // 3. Доим коров, если есть пустое ведро
+        int bucketSlot = inv.findFirstSlot(s -> s.is(Items.BUCKET));
+        if (bucketSlot >= 0) {
+            Animal cow = level.getEntitiesOfClass(Animal.class, this.borya.getBoundingBox().inflate(4.0D),
+                            e -> e.isAlive() && !e.isBaby() && e.getType() == EntityType.COW)
+                    .stream().findFirst().orElse(null);
+            if (cow != null) {
+                inv.removeItem(bucketSlot, 1);
+                ItemStack milk = new ItemStack(Items.MILK_BUCKET);
+                ItemStack rem = inv.addItem(milk);
+                if (!rem.isEmpty()) {
+                    Block.popResource(level, this.borya.blockPosition(), rem);
+                }
+                level.playSound(null, cow.getX(), cow.getY(), cow.getZ(),
+                        SoundEvents.COW_MILK, cow.getSoundSource(), 0.8F, 1.0F);
+                this.borya.swing(InteractionHand.MAIN_HAND);
+                this.borya.getSkills().grantXp(SkillBranch.HUSBANDRY, 8);
+                acted = true;
+            }
+        }
+
+        if (acted) {
+            this.animalCareCooldown = 120;
+        }
+    }
+
     private static boolean shouldKeepItem(ItemStack stack) {
         return stack.get(DataComponents.FOOD) != null
                 || stack.is(ItemTags.PICKAXES)
                 || stack.is(ItemTags.SWORDS)
                 || stack.is(ItemTags.AXES)
+                || stack.is(Items.BOW)
+                || stack.is(Items.ARROW)
+                || stack.is(Items.SHEARS)
+                || stack.is(Items.BUCKET)
                 || stack.is(Items.TORCH)
                 || stack.is(Items.SHIELD);
     }

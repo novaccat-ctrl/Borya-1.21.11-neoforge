@@ -425,6 +425,47 @@ public class BoryaEntity extends PathfinderMob {
             ItemStack taken = this.boryaInventory.removeItem(bestSlot, 1);
             this.setItemSlot(EquipmentSlot.MAINHAND, taken);
         }
+        if (this.getOffhandItem().isEmpty()) {
+            int shieldSlot = this.boryaInventory.findFirstSlot(s -> s.is(Items.SHIELD));
+            if (shieldSlot >= 0) {
+                ItemStack shield = this.boryaInventory.removeItem(shieldSlot, 1);
+                this.setItemSlot(EquipmentSlot.OFFHAND, shield);
+            }
+        }
+    }
+
+    public boolean equipBowFromInventory() {
+        if (this.getMainHandItem().is(Items.BOW)) {
+            return true;
+        }
+        int bowSlot = this.boryaInventory.findFirstSlot(s -> s.is(Items.BOW));
+        if (bowSlot < 0) {
+            return false;
+        }
+        ItemStack currentCopy = this.getMainHandItem().copy();
+        ItemStack bow = this.boryaInventory.removeItem(bowSlot, 1);
+        this.setItemSlot(EquipmentSlot.MAINHAND, bow);
+        if (!currentCopy.isEmpty()) {
+            this.boryaInventory.addItem(currentCopy);
+        }
+        return true;
+    }
+
+    public void equipMeleeFromInventory() {
+        int bestSlot = findBestToolSlot(s -> s.is(ItemTags.SWORDS) || s.is(ItemTags.AXES), Blocks.COBWEB.defaultBlockState());
+        if (bestSlot < 0) {
+            return;
+        }
+        ItemStack current = this.getMainHandItem();
+        if (current.is(ItemTags.SWORDS) || current.is(ItemTags.AXES)) {
+            return;
+        }
+        ItemStack currentCopy = current.copy();
+        ItemStack weapon = this.boryaInventory.removeItem(bestSlot, 1);
+        this.setItemSlot(EquipmentSlot.MAINHAND, weapon);
+        if (!currentCopy.isEmpty()) {
+            this.boryaInventory.addItem(currentCopy);
+        }
     }
 
     public void equipPickaxeFromInventory() {
