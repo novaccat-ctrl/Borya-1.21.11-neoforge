@@ -6,6 +6,7 @@ import com.borya.client.renderer.BoryaRenderer;
 import com.borya.client.screen.BoryaCommandWheelScreen;
 import com.borya.client.screen.BoryaCustomizeScreen;
 import com.borya.client.screen.BoryaHubScreen;
+import com.borya.client.screen.BoryaSkillsRadialScreen;
 import com.borya.entity.BoryaEntity;
 import com.borya.entity.ModEntities;
 import com.borya.networking.BoryaCommandPayload;
@@ -99,7 +100,14 @@ public final class BoryaClientEvents {
         if (KEY_PROFILE.consumeClick()) {
             openHub(mc, BoryaHubScreen.Tab.PROFILE);
         } else if (KEY_SKILLS.consumeClick()) {
-            openHub(mc, BoryaHubScreen.Tab.SKILLS);
+            BoryaEntity nearest = findNearestBorya(mc);
+            if (nearest != null) {
+                ClientPacketDistributor.sendToServer(
+                        new BoryaCommandPayload(nearest.getId(), BoryaCommandPayload.CommandType.REQUEST_SYNC, ""));
+                mc.setScreen(new BoryaSkillsRadialScreen(nearest.getId()));
+            } else if (mc.player != null) {
+                mc.player.displayClientMessage(Component.literal("Питомец далеко или отсутствует поблизости."), true);
+            }
         } else if (KEY_COMMAND_WHEEL.consumeClick()) {
             BoryaEntity nearest = findNearestBorya(mc);
             if (nearest != null) {

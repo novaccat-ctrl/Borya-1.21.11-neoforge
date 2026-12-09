@@ -34,6 +34,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -209,7 +211,18 @@ public final class BoryaBrain {
             );
 
             handleAmbientLiveliness(level, snap);
-            if (this.furnaceTendCooldown <= 0 && snap.hostileCount() == 0 && !this.borya.isSleepingOnBed()) {
+            if (this.borya.tickCount % 300 == 0 && this.borya.getSkills().isUnlocked(SkillNode.CRAFT_MASTER_MENDING)) {
+                repairEquippedGear();
+            }
+            if (this.borya.tickCount % 100 == 0 && this.borya.getSkills().isUnlocked(SkillNode.FRIEND_WARM_AURA)) {
+                Player auraOwner = this.borya.getOwner();
+                if (auraOwner != null && auraOwner.level() == level && auraOwner.distanceToSqr(this.borya) <= 100.0D
+                        && auraOwner.getHealth() < auraOwner.getMaxHealth()) {
+                    auraOwner.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0, true, false));
+                }
+            }
+            if (this.furnaceTendCooldown <= 0 && snap.hostileCount() == 0 && !this.borya.isSleepingOnBed()
+                    && (this.borya.getSkills().isUnlocked(SkillNode.CRAFT_SMELTER) || this.borya.getSkills().isUnlocked(SkillNode.CRAFT_ARMOR_REPAIR))) {
                 tryTendNearbyFurnace(level);
             }
             if (this.animalCareCooldown <= 0 && snap.hostileCount() == 0 && !this.borya.isSleepingOnBed()
@@ -906,7 +919,8 @@ public final class BoryaBrain {
                 } else {
                     this.navigation.reset();
                 }
-                if (this.bowCooldown <= 0 && inv.consumeItem(Items.ARROW, 1)) {
+                boolean saveArrow = this.borya.getSkills().isUnlocked(SkillNode.EXPLORE_ARCHER) && this.borya.getRandom().nextFloat() < 0.35F;
+                if (this.bowCooldown <= 0 && (saveArrow || inv.consumeItem(Items.ARROW, 1))) {
                     ItemStack bowStack = this.borya.getMainHandItem();
                     Arrow arrow = new Arrow(level, this.borya, new ItemStack(Items.ARROW), bowStack);
                     double dx = target.getX() - this.borya.getX();
@@ -1126,6 +1140,9 @@ public final class BoryaBrain {
         List<ItemStack> drops = Block.getDrops(state, level, cropPos, null, this.borya, ItemStack.EMPTY);
         level.destroyBlock(cropPos, false, this.borya);
         for (ItemStack drop : drops) {
+            if (this.borya.getSkills().isUnlocked(SkillNode.FARMING_BOUNTIFUL) && this.borya.getRandom().nextFloat() < 0.40F) {
+                drop.grow(1);
+            }
             ItemStack rem = this.borya.getBoryaInventory().addItem(drop);
             if (!rem.isEmpty()) {
                 Block.popResource(level, cropPos, rem);
@@ -1142,6 +1159,16 @@ public final class BoryaBrain {
             }
         }
 
+        if (this.borya.getSkills().isUnlocked(SkillNode.FARMING_GOLDEN_GREEN) && this.borya.getRandom().nextFloat() < 0.06F) {
+            this.borya.getBoryaInventory().addItem(new ItemStack(Items.GOLDEN_CARROT));
+        }
+        if (this.borya.getSkills().isUnlocked(SkillNode.FARMING_FERTILIZER) && this.borya.getBoryaInventory().consumeItem(Items.BONE_MEAL, 1)) {
+            BlockPos nextPos = cropPos.north();
+            BlockState ns = level.getBlockState(nextPos);
+            if (ns.getBlock() instanceof CropBlock c && !c.isMaxAge(ns)) {
+                c.growCrops(level, nextPos, ns);
+            }
+        }
         this.borya.getSkills().grantXp(SkillBranch.FARMING, 12);
         this.borya.getNeeds().onCompletedAutonomousTask();
         sayTracked(level, DialogueContext.Situation.FARMING_DONE, "");
@@ -1264,7 +1291,11 @@ public final class BoryaBrain {
             List<ItemStack> drops = Block.getDrops(state, level, orePos, level.getBlockEntity(orePos), this.borya, tool);
             level.destroyBlock(orePos, false, this.borya);
             for (ItemStack drop : drops) {
-                if (this.borya.getSkills().isUnlocked(SkillNode.MINE_EXTRA_DROP) && this.borya.getRandom().nextFloat() < 0.25F) {
+                float bonusChance = 0.0F;
+                if (this.borya.getSkills().isUnlocked(SkillNode.MINE_NETHERITE_MASTER)) bonusChance = 0.65F;
+                else if (this.borya.getSkills().isUnlocked(SkillNode.MINE_FORTUNE_PAW)) bonusChance = 0.45F;
+                else if (this.borya.getSkills().isUnlocked(SkillNode.MINE_EXTRA_DROP)) bonusChance = 0.25F;
+                if (bonusChance > 0.0F && this.borya.getRandom().nextFloat() < bonusChance) {
                     drop.grow(1);
                 }
                 ItemStack rem = this.borya.getBoryaInventory().addItem(drop);
@@ -1283,6 +1314,17 @@ public final class BoryaBrain {
     private void executeCraft(ServerLevel level) {
         BoryaInventory inv = this.borya.getBoryaInventory();
         boolean adv = this.borya.getSkills().isUnlocked(SkillNode.CRAFT_ARMOR_REPAIR);
+        boolean diaCraft = this.borya.getSkills().isUnlocked(SkillNode.CRAFT_DIAMOND_ARTISAN);
+        if (diaCraft && inv.countItem(Items.DIAMOND_PICKAXE) == 0 && tryCraftRecipe(level, inv, Items.DIAMOND_PICKAXE, 3, 3, List.of(
+                new ItemStack(Items.DIAMOND), new ItemStack(Items.DIAMOND), new ItemStack(Items.DIAMOND),
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY,
+                ItemStack.EMPTY, new ItemStack(Items.STICK), ItemStack.EMPTY), "Алмазная кирка")) {
+            finishCraft(); return;
+        }
+        if (diaCraft && inv.countItem(Items.DIAMOND_SWORD) == 0 && tryCraftRecipe(level, inv, Items.DIAMOND_SWORD, 1, 3, List.of(
+                new ItemStack(Items.DIAMOND), new ItemStack(Items.DIAMOND), new ItemStack(Items.STICK)), "Алмазный меч")) {
+            finishCraft(); return;
+        }
 
         if (adv && !inv.hasPickaxe() && tryCraftRecipe(level, inv, Items.IRON_PICKAXE, 3, 3, List.of(
                 new ItemStack(Items.IRON_INGOT), new ItemStack(Items.IRON_INGOT), new ItemStack(Items.IRON_INGOT),
@@ -2075,6 +2117,23 @@ public final class BoryaBrain {
             return true;
         }
         return false;
+    }
+
+    private void repairEquippedGear() {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack st = this.borya.getItemBySlot(slot);
+            if (!st.isEmpty() && st.isDamageableItem() && st.getDamageValue() > 0) {
+                st.setDamageValue(st.getDamageValue() - 1);
+            }
+        }
+        BoryaInventory inv = this.borya.getBoryaInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack st = inv.getItem(i);
+            if (!st.isEmpty() && st.isDamageableItem() && st.getDamageValue() > 0) {
+                st.setDamageValue(st.getDamageValue() - 1);
+                return;
+            }
+        }
     }
 
     public String computeNeededHint() {

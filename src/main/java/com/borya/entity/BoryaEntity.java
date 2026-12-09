@@ -252,7 +252,8 @@ public class BoryaEntity extends PathfinderMob {
                         this.boryaInventory.addItem(prevHand);
                     }
                 } else {
-                    this.equipBestGearFromInventory();
+                    this.refreshSkillAttributes();
+        this.equipBestGearFromInventory();
                 }
                 this.triggerHappyJump();
                 this.memory.addEpisode(this.level().getGameTime(), "social",
@@ -289,6 +290,9 @@ public class BoryaEntity extends PathfinderMob {
             if (tryUseTotemOfUndying(level)) {
                 return false;
             }
+        }
+        if (this.skills.isUnlocked(com.borya.skills.SkillNode.EXPLORE_SHIELD_GUARD)) {
+            amount *= 0.80F;
         }
         boolean damaged = super.hurtServer(level, damageSource, amount);
         if (damaged && this.isAlive()) {
@@ -520,6 +524,40 @@ public class BoryaEntity extends PathfinderMob {
                 this.setItemSlot(EquipmentSlot.OFFHAND, shield);
             }
         }
+        equipArmorSlot(EquipmentSlot.HEAD, ItemTags.HEAD_ARMOR);
+        equipArmorSlot(EquipmentSlot.CHEST, ItemTags.CHEST_ARMOR);
+        equipArmorSlot(EquipmentSlot.LEGS, ItemTags.LEG_ARMOR);
+        equipArmorSlot(EquipmentSlot.FEET, ItemTags.FOOT_ARMOR);
+    }
+
+    private void equipArmorSlot(EquipmentSlot slot, net.minecraft.tags.TagKey<net.minecraft.world.item.Item> tag) {
+        if (!this.getItemBySlot(slot).isEmpty()) {
+            return;
+        }
+        int armorIdx = this.boryaInventory.findFirstSlot(s -> s.is(tag));
+        if (armorIdx >= 0) {
+            ItemStack armor = this.boryaInventory.removeItem(armorIdx, 1);
+            this.setItemSlot(slot, armor);
+        }
+    }
+
+    public void refreshSkillAttributes() {
+        var maxHp = this.getAttribute(Attributes.MAX_HEALTH);
+        if (maxHp != null) {
+            double targetHp = this.skills.isUnlocked(com.borya.skills.SkillNode.FRIEND_NINE_LIVES) ? 26.0D : 20.0D;
+            if (maxHp.getBaseValue() != targetHp) {
+                maxHp.setBaseValue(targetHp);
+                if (this.getHealth() > targetHp) this.setHealth((float) targetHp);
+            }
+        }
+        var speed = this.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) {
+            speed.setBaseValue(this.skills.isUnlocked(com.borya.skills.SkillNode.EXPLORE_SWIFT_PAWS) ? 0.345D : 0.30D);
+        }
+        var atk = this.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (atk != null) {
+            atk.setBaseValue(this.skills.isUnlocked(com.borya.skills.SkillNode.EXPLORE_APEX_GUARD) ? 6.0D : 4.0D);
+        }
     }
 
     public boolean equipBowFromInventory() {
@@ -643,6 +681,7 @@ public class BoryaEntity extends PathfinderMob {
         this.learning.load(input);
         this.relationships.load(input);
         this.skills.load(input);
+        this.refreshSkillAttributes();
         this.boryaInventory.load(input);
 
         if (this.level() instanceof ServerLevel serverLevel && this.memory.getEpisodicCount() == 0) {

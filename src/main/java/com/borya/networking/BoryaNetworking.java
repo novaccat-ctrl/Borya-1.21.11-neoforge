@@ -125,6 +125,7 @@ public final class BoryaNetworking {
             case UNLOCK_SKILL -> {
                 SkillNode node = SkillNode.byId(payload.argument());
                 if (node != null && borya.getSkills().unlock(node)) {
+                    borya.refreshSkillAttributes();
                     borya.triggerHappyJump();
                     player.displayClientMessage(Component.literal("§a[Боря]§r Изучен навык: " + node.getRuName()), true);
                 }

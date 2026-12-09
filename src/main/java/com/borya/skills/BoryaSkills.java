@@ -105,9 +105,23 @@ public final class BoryaSkills {
     }
 
     public boolean canUnlock(SkillNode node) {
-        return !isUnlocked(node)
-                && this.skillPoints > 0
-                && getLevel(node.getBranch()) >= node.getRequiredLevel();
+        if (isUnlocked(node) || this.skillPoints <= 0 || getLevel(node.getBranch()) < node.getRequiredLevel()) {
+            return false;
+        }
+        SkillNode prereq = node.getPrerequisite();
+        return prereq == null || isUnlocked(prereq);
+    }
+
+    public boolean hasAvailableInBranch(SkillBranch branch) {
+        if (this.skillPoints <= 0) {
+            return false;
+        }
+        for (SkillNode node : SkillNode.values()) {
+            if (node.getBranch() == branch && canUnlock(node)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean unlock(SkillNode node) {
